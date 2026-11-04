@@ -9,7 +9,7 @@ metadata:
     cert-manager.io/duration: 2160h # 90 days
     cert-manager.io/renew-before: 360h # 15 days
 spec:
-  gatewayClassName: kommander-traefik 
+  gatewayClassName: traefik 
   listeners:
   - name: websecure 
     protocol: HTTPS
