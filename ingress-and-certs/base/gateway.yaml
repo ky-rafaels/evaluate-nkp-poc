@@ -1,0 +1,47 @@
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: ingress-gw 
+  namespace: kube-system
+  annotations:
+    cert-manager.io/cluster-issuer: selfsigned-issuer
+    cert-manager.io/duration: 2160h # 90 days
+    cert-manager.io/renew-before: 360h # 15 days
+spec:
+  gatewayClassName: kommander-traefik 
+  listeners:
+  - name: websecure 
+    protocol: HTTPS
+    port: 443
+    hostname: '*.nip.io'
+    tls:
+      mode: Terminate
+      certificateRefs:
+      - name: wildcard-tls
+    allowedRoutes:
+      namespaces:
+        from: Selector
+        matchLabels:
+          expose: true
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: httpbin
+  namespace: httpbin
+spec:
+  parentRefs:
+  - name: ingress-gw
+    namespace: kube-system
+    sectionName: websecure
+  hostnames: 
+  - 'httpbin.nip.io'
+  rules:
+  - matches:
+    - path:
+        type: PathPrefix
+        value: /
+    backendRefs:
+    - name: httpbin
+      port: 8000
