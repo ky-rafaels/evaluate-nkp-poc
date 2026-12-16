@@ -84,7 +84,7 @@ namespace-less manifests end up in the Project namespace.
    | Field | Value | Why |
    | --- | --- | --- |
    | **Project Name** | `httpbin` | Display name. |
-   | **ID / Namespace** | `httpbin` | Namespace created on every cluster in the Project. If you leave it blank, NKP uses the project name plus five random characters (for example `httpbin-x7k2p`). Setting it to `httpbin` keeps the Gateway API route in [`ingress-and-certs/`](../ingress-and-certs/) working, because that route lives in the `httpbin` namespace. The name must not already exist on the target clusters. |
+   | **ID / Namespace** | `httpbin` | Namespace created on every cluster in the Project. If you leave it blank, NKP uses the project name plus five random characters (for example `httpbin-x7k2p`). Setting it to `httpbin` keeps the routes in [`ingress-and-certs/`](../ingress-and-certs/README.md) working, because both the Gateway API HTTPRoute and the Ingress live in the `httpbin` namespace. The name must not already exist on the target clusters. |
    | **Description** | `Sample httpbin app delivered by GitOps` | Optional. |
    | **Clusters** | `nkp-workload-1` | Pick the cluster manually, or define cluster labels (recommended in production, see below). |
 
@@ -228,21 +228,24 @@ kubectl --kubeconfig $WLC_KUBECONFIG -n httpbin get deploy httpbin -w
 **Resume** it. Editing a source lets you change the branch, path or secret, but
 not its ID.
 
-## Optional: expose httpbin through the Gateway
+## Optional: expose httpbin over HTTPS
 
-Because the Project namespace is `httpbin`, the Gateway API route in
-[`ingress-and-certs/`](../ingress-and-certs/) can send traffic to this
-deployment. That route only accepts namespaces labeled `expose=true`:
+Because the Project namespace is `httpbin`, both examples in
+[`ingress-and-certs/`](../ingress-and-certs/README.md) can send traffic to this
+deployment. Pick one, after updating the hostname in its overlay to your
+Traefik IP (see that README):
 
 ```sh
-kubectl --kubeconfig $WLC_KUBECONFIG label namespace httpbin expose=true
-kubectl --kubeconfig $WLC_KUBECONFIG apply -k ingress-and-certs/workload-cluster-1
+# Gateway API (Gateway + HTTPRoute)
+kubectl --kubeconfig $WLC_KUBECONFIG apply -k ingress-and-certs/gateway-api/workload-cluster-1
+
+# or a classic Ingress with cert-manager annotations
+kubectl --kubeconfig $WLC_KUBECONFIG apply -k ingress-and-certs/ingress/workload-cluster-1
 ```
 
-> **Note (inferred):** NKP manages the Project namespace, so a label added by
-> hand may not be kept. In a production setup, put the Gateway and HTTPRoute
-> in Git too, and set the namespace label through the Project rather than with
-> `kubectl`.
+> **Note (inferred):** in a production setup, put the route manifests in Git
+> alongside the app so the Project's GitOps source delivers them too, rather
+> than applying them with `kubectl`.
 
 ## Optional: private repositories
 
