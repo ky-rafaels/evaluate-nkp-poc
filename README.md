@@ -8,13 +8,18 @@ examples target **NKP v2.19.1**.
 **Before you start**, have:
 
 - Access to Prism Central, and the `nkp` CLI matching your NKP version.
-- `kubectl` 1.36.x and Docker or Podman.
+- `kubectl` 1.36.x and Docker or Podman. The
+  [Getting Started](./getting-started/README.md) page builds a bastion VM in
+  Prism Central with all of these installed.
 - An NKP management cluster with Kommander installed, or the plan to build one
   in the first walkthrough.
 - A Git repository you can push to, for the GitOps steps.
 
 **Suggested order.** Each walkthrough builds on the one before it:
 
+0. [Getting Started: deploy a bastion host](./getting-started/README.md):
+   create a Rocky Linux 9 VM in Prism Central with a cloud-init file that
+   installs `nkp`, `kubectl`, `helm` and Docker, and run everything else from it.
 1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): example of building
    a workload cluster from YAML kept in Git.
 2. [Persistent Storage](#persistent-storage): see the default
