@@ -17,11 +17,13 @@ examples target **NKP v2.19.1**.
 
 1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): example of building
    a workload cluster from YAML kept in Git.
-2. [Workspaces and Tenants](#workspaces-and-tenants): give a team's IdP group
+2. [Persistent Storage](#persistent-storage): see the default
+   `nutanix-volume` StorageClass and mount a Nutanix volume into a Pod.
+3. [Workspaces and Tenants](#workspaces-and-tenants): give a team's IdP group
    access to its clusters.
-3. [Projects and Gitops](#projects-and-gitops): deploy an app to those
+4. [Projects and Gitops](#projects-and-gitops): deploy an app to those
    clusters from Git with Flux.
-4. [Ingress and Certs](#ingress-and-certs): expose that app over HTTPS using NKP traefik ingress controller.
+5. [Ingress and Certs](#ingress-and-certs): expose that app over HTTPS using NKP traefik ingress controller.
 
 The apps the walkthroughs deploy, such as httpbin, Keycloak and Gitea, are in
 [`sample-apps/`](./sample-apps/). Names such as `nkp-workload-1` are examples:
@@ -81,6 +83,22 @@ can be exported as YAML, reviewed, and kept in Git instead of living in a long
 Management cluster add-ons, such as the Dex CA overrides, are in
 [`cluster-manifests/00-mgmt-cluster/`](./cluster-manifests/00-mgmt-cluster/).
 
+
+## Persistent Storage
+
+On Nutanix AHV, NKP installs the Nutanix CSI driver and makes `nutanix-volume`
+the default StorageClass, so stateful apps get Nutanix Volumes block storage
+with no extra setup. The walkthrough in
+[`storage/`](./storage/README.md) covers:
+
+- [Inspecting the default StorageClass](./storage/README.md#step-1-inspect-the-default-storageclass):
+  what each parameter does, such as the storage container, hypervisor-attached
+  volumes, reclaim policy, volume expansion and the supported access modes.
+- [Creating a PVC and a Pod that mounts it](./storage/README.md#step-2-create-the-pvc-and-the-pod),
+  from [`storage/nutanix-volume/`](./storage/nutanix-volume/), then
+  [proving the data persists](./storage/README.md#step-4-prove-the-data-persists)
+  when the Pod is recreated, and
+  [expanding the volume](./storage/README.md#step-5-optional-expand-the-volume).
 
 ## Ingress and Certs
 

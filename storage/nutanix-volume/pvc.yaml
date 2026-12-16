@@ -1,0 +1,16 @@
+---
+# A 1Gi block volume from the default nutanix-volume StorageClass.
+# Because the class uses volumeBindingMode: WaitForFirstConsumer, this claim
+# stays Pending until a Pod that uses it is scheduled.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: demo-data
+  namespace: storage-demo
+spec:
+  storageClassName: nutanix-volume
+  accessModes:
+    - ReadWriteOnce
+  resources:
+    requests:
+      storage: 1Gi
