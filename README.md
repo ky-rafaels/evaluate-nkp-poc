@@ -1,5 +1,10 @@
 # POC Test Cases
 
+The walkthroughs and manifests in this repository are checked against the
+**NKP 2.19** documentation, the docs for the NKP 2.19.1 release used in this
+evaluation. Each walkthrough marks anything the docs don't cover with a
+**Note (inferred)** callout.
+
 - Workspaces and Tenants
     - OIDC groups and aligning RBAC to Workspaces
 - Projects and Gitops
@@ -14,8 +19,9 @@ workspace. The walkthrough in
 [`workspaces-and-tenants/`](./workspaces-and-tenants/README.md) covers:
 
 - [OIDC group with view-only access to a single workspace](./workspaces-and-tenants/README.md#oidc-group-with-view-only-access-to-a-single-workspace):
-  a Dex OIDC connector, a `VirtualGroup` for an IdP group, and a
-  `VirtualGroupWorkspaceRoleBinding` to the workspace's built-in view role.
+  a Dex OIDC connector, a `VirtualGroup` for an IdP group, a
+  `VirtualGroupWorkspaceRoleBinding` to the workspace's built-in view role,
+  and the NKP role that lets the group open the dashboard.
   The manifests are in
   [`workspaces-and-tenants/oidc-view-only/`](./workspaces-and-tenants/oidc-view-only/).
 
@@ -57,10 +63,8 @@ can be exported as YAML, reviewed, and kept in Git instead of living in a long
   and [making day-2 changes](./cluster-manifests/README.md#step-8-make-day-2-changes-through-git)
   such as scaling or upgrades through pull requests.
 
-The captured manifests for the management cluster (`nkp-2-17`) and the
-workload cluster (`nkp-workload-1`) are in
-[`cluster-manifests/01-mgmt-cluster/`](./cluster-manifests/01-mgmt-cluster/)
-and [`cluster-manifests/02-sn-cluster-1/`](./cluster-manifests/02-sn-cluster-1/).
+Management cluster add-ons, such as the Dex CA overrides, are in
+[`cluster-manifests/00-mgmt-cluster/`](./cluster-manifests/00-mgmt-cluster/).
 
 
 ## Ingress and Certs

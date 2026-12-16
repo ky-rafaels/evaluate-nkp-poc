@@ -12,6 +12,11 @@ Both use NKP's bundled Traefik. Gateway API is where Kubernetes routing is
 heading, and Ingress is what most existing apps and Helm charts still ship
 with, so it is worth trying both during an evaluation.
 
+> Checked against the **NKP 2.19** documentation (Ingress, Configuring Ingress
+> for Load Balancing, Examining the Cluster's Ingress, Workspace Platform
+> Application Defaults). NKP deploys Traefik and cert-manager to every cluster
+> by default and supports only one of each per cluster.
+
 ## Before you start
 
 Run these against the cluster you are configuring (for example with
@@ -41,12 +46,13 @@ Run these against the cluster you are configuring (for example with
    apply:
 
    ```sh
-   kubectl get svc -A | grep traefik   # EXTERNAL-IP column
+   kubectl get svc -A | grep kommander-traefik   # EXTERNAL-IP column
    ```
 
-   > **Note (inferred):** Traefik runs in the `kommander` namespace on the
-   > management cluster and in the workspace namespace on workload clusters,
-   > which is why the command searches all namespaces.
+   The Service is `kommander-traefik`, of type `LoadBalancer`. It is in the
+   `kommander` namespace on the management cluster and in the workspace
+   namespace on workload clusters, which is why the command searches all
+   namespaces.
 
 Because the certificates are self-signed, browsers and `curl` will warn that
 they are not publicly trusted. Use `curl -k` for testing. In production, point
@@ -71,6 +77,21 @@ ACME instead; nothing else in the manifests changes.
 
 The `mgmt/` and `workload-cluster-1/` overlays patch the HTTPRoute hostname.
 
+Check that the cluster serves the Gateway API and has a `traefik`
+GatewayClass before you apply:
+
+```sh
+kubectl get crd gateways.gateway.networking.k8s.io httproutes.gateway.networking.k8s.io
+kubectl get gatewayclass          # expect a "traefik" class with ACCEPTED=True
+```
+
+> **Note (inferred):** the NKP 2.19 docs recommend Gateway API (for example
+> for AI inference traffic) but don't document the GatewayClass name or
+> whether Traefik's Gateway API provider is on by default. If either command
+> above returns nothing, change `gatewayClassName` in
+> [`gateway-api/base/gateway.yaml`](./gateway-api/base/gateway.yaml) to the
+> class your cluster lists, or use Option 2.
+
 ```sh
 kubectl apply -k ingress-and-certs/gateway-api/workload-cluster-1
 # or, on the management cluster:
@@ -86,16 +107,22 @@ kubectl get certificate -n kube-system wildcard-tls
 curl -k https://httpbin.10.54.91.13.nip.io/get
 ```
 
-> **Note (inferred):** cert-manager only watches Gateway resources when its
-> Gateway API support is turned on. If no `wildcard-tls` Certificate appears,
-> check that the cert-manager deployment on your cluster has it enabled.
+> **Note (inferred):** cert-manager only creates certificates for a Gateway
+> when its Gateway API support is turned on (the `--enable-gateway-api`
+> controller flag, or `config.enableGatewayAPI` in cert-manager 1.15 and
+> later). The NKP 2.19 docs don't say whether NKP's cert-manager has it on.
+> If no `wildcard-tls` Certificate appears, check with
+> `kubectl -n cert-manager get deploy cert-manager -o yaml | grep -i gateway`,
+> or create the Certificate yourself in `kube-system` with that Secret name.
 
 ## Option 2: Ingress with cert-manager annotations
 
 [`ingress/base/httpbin-ingress.yaml`](./ingress/base/httpbin-ingress.yaml)
 defines one `Ingress` in the `httpbin` namespace:
 
-- `ingressClassName: kommander-traefik` hands it to NKP's Traefik.
+- `ingressClassName: kommander-traefik` hands it to NKP's Traefik. The NKP
+  2.19 docs use the same class name (as the older
+  `kubernetes.io/ingress.class` annotation).
 - `cert-manager.io/cluster-issuer: selfsigned-issuer` tells cert-manager's
   ingress-shim to create a Certificate for every host under `spec.tls`, and to
   store it in the Secret named there (`httpbin-ingress-tls`). To use a

@@ -11,10 +11,10 @@ Workspaces and clusters, and each application team gets a Project (a
 namespace that is federated across one or more clusters) that it fills from
 its own Git repository, with no `kubectl apply` in the delivery path.
 
-> Written against **NKP 2.17** (the version used in
-> [`cluster-manifests/`](../cluster-manifests/)). UI labels can shift slightly
-> between releases. Where this guide goes beyond the Nutanix docs, it says so
-> in a **Note (inferred)** callout.
+> Checked against the **NKP 2.19** documentation (Projects, Continuous
+> Deployment, Creating the GitOps Source, Deploying a Sample Application from
+> NKP GitOps). UI labels can shift slightly between releases. Where this guide
+> goes beyond the Nutanix docs, it says so in a **Note (inferred)** callout.
 
 ## What you will build
 
@@ -50,8 +50,9 @@ namespace-less manifests end up in the Project namespace.
 - An NKP management cluster with Kommander installed, and access to the NKP UI
   (the dashboard URL and credentials come from `nkp get dashboard`).
 - At least one workload cluster attached to a Workspace and showing **Active**.
-  In this repo that is `nkp-workload-1` (see
-  [`cluster-manifests/02-sn-cluster-1/`](../cluster-manifests/02-sn-cluster-1/)).
+  This guide calls it `nkp-workload-1`; see
+  [`cluster-manifests/`](../cluster-manifests/README.md) for one way to build
+  it.
 - A kubeconfig for the management cluster and for the workload cluster, for
   the verification steps. For example:
 
@@ -90,6 +91,29 @@ namespace-less manifests end up in the Project namespace.
 
 3. Click **Create**.
 
+**Or declare it in YAML.** A Project is a Kubernetes object on the
+management cluster, so you can keep it in Git and apply it instead of using
+the UI. Fill in the workspace name and namespace from `kubectl get workspaces`:
+
+```yaml
+apiVersion: workspaces.kommander.mesosphere.io/v1alpha1
+kind: Project
+metadata:
+  name: httpbin
+  namespace: <workspace-namespace>          # ex: dev-team-a-abcde
+  annotations:
+    kommander.mesosphere.io/display-name: httpbin
+    kommander.mesosphere.io/description: Sample httpbin app delivered by GitOps
+spec:
+  workspaceRef:
+    name: <workspace-name>                  # ex: dev-team-a
+  namespaceName: httpbin
+  placement:
+    clusterSelector:
+      matchLabels:
+        env: dev                            # label your workload cluster with env=dev
+```
+
 **Manual selection or labels?** Nutanix recommends selecting clusters by
 label. With labels, any cluster you add to the Workspace later that carries the
 label joins the Project automatically, and the app deploys to it without
@@ -123,6 +147,10 @@ kubectl --kubeconfig $WLC_KUBECONFIG get namespace httpbin
    | **Branch Name** | `main` (left blank, the repository's default branch is used) |
    | **Path** | `./sample-apps/httpbin/workload-cluster-1` |
    | **Primary Git Secret** | Leave empty (public repository) |
+
+   > **Note (inferred):** the NKP 2.19 *Editing the GitOps Source* page also
+   > lists a **Type** field that the create steps don't describe. Leave it at
+   > its default.
 
 3. Click **Save**.
 
@@ -223,10 +251,12 @@ kubectl --kubeconfig $WLC_KUBECONFIG -n httpbin get deploy httpbin -w
 > If the `flux` CLI is installed, you can skip the wait with
 > `flux reconcile kustomization httpbin-source -n httpbin --with-source`.
 
-**Pause delivery.** In the CD tab, open the source's menu and choose
-**Suspend** to stop syncing (for example during a change freeze), then
-**Resume** it. Editing a source lets you change the branch, path or secret, but
-not its ID.
+**Pause delivery.** In the CD tab, open the source's three-dot menu and
+choose **Suspend** to stop syncing (for example during an incident, so you can
+fix things with `kubectl` or `helm`), then **Resume** it to sync Git back to
+the clusters. To change the branch, path or secret, select **GitOps Sources**
+in the CD tab and edit the source. Treat the ID as fixed: the create dialog
+says it can't be changed after saving.
 
 ## Optional: expose httpbin over HTTPS
 
@@ -271,22 +301,25 @@ self-signed certificate, add `caFile` to the HTTPS secret.
 | `Kustomization` not ready | Wrong **Path** (it must be relative to the repo root), or invalid YAML. Check `kubectl -n httpbin describe kustomization httpbin-source`. |
 | Pods stuck in `ImagePullBackOff` | The cluster can't reach Docker Hub, or is rate limited. Mirror the image and patch it in the overlay (there is a commented example in `workload-cluster-1/kustomization.yaml`). |
 | Project creation fails on namespace | A namespace named `httpbin` already exists on the cluster. Delete it, or leave **ID / Namespace** blank. |
+| Some objects from Git never appear | Project GitOps sources only accept namespaced objects in the Project namespace. Cluster-scoped objects (`Namespace`, `ClusterRole`, ...) and `HelmRelease` or `Kustomization` objects that target another namespace are not supported. |
+| Anything else | Check the events and logs of `deployments/kommander-cm` in the `kommander` namespace on the management cluster. |
 
 ## Clean up
 
-1. In the Project's CD tab, delete `httpbin-source`.
-2. Delete the `httpbin` Project. The federated namespace, and everything in it,
-   is removed from the attached clusters.
+1. In the Project's CD tab, delete `httpbin-source`. NKP removes every
+   manifest that source applied, so the httpbin Deployment, Service and
+   ServiceAccount are deleted from the workload cluster.
+2. Delete the `httpbin` Project. The federated namespace, and everything else
+   in it, is removed from the attached clusters.
 
-> **Note (inferred):** whether deleting only the GitOps Source also removes the
-> httpbin workloads depends on the pruning setting of the generated
-> Kustomization. Deleting the Project always removes them with the namespace.
+## References (Nutanix NKP 2.19 docs)
 
-## References (Nutanix NKP 2.17 docs)
-
-- [Projects](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_17:top-projects-c.html)
-- [Creating a Project Using the UI](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_17:top-create-a-project-using-ui-t.html)
-- [Continuous Deployment](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_17:top-continuous-deployment-c.html)
-- [Setting Up a Secret for Accessing GitOps](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_17:top-set-up-a-secret-for-accessing-gitops-t.html)
-- [Creating the GitOps Source](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_17:top-create-gitops-source-t.html)
-- [Deploying a Sample Application from NKP GitOps](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_17:top-deploy-a-sample-app-nkp-gitops-t.html)
+- [Projects](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-projects-c.html)
+- [Creating a Project Using the CLI](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-create-a-project-using-cli-t.html)
+- [Creating a Project Using the UI](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-create-a-project-using-ui-t.html)
+- [Continuous Deployment](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-continuous-deployment-c.html)
+- [Setting Up a Secret for Accessing GitOps](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-set-up-a-secret-for-accessing-gitops-t.html)
+- [Creating the GitOps Source](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-create-gitops-source-t.html)
+- [Suspending the GitOps Source](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-suspending-the-gitops-source-t.html)
+- [Project Deployments Troubleshooting](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-project-deployments-troubleshooting-t.html)
+- [Deploying a Sample Application from NKP GitOps](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-deploy-a-sample-app-nkp-gitops-t.html)

@@ -4,7 +4,7 @@
 #
 # Find the values for the placeholders on the management cluster:
 #   kubectl get workspaces                                        # WORKSPACE NAMESPACE column
-#   kubectl get roles -n <workspace-namespace> | grep kommander-workspace-view
+#   kubectl get workspaceroles -n <workspace-namespace> | grep kommander-workspace-view
 apiVersion: workspaces.kommander.mesosphere.io/v1alpha1
 kind: VirtualGroupWorkspaceRoleBinding
 metadata:
@@ -12,6 +12,6 @@ metadata:
   namespace: "<workspace-namespace>"   # ex: dev-team-a-xxxxx
 spec:
   workspaceRoleRef:
-    name: "<kommander-workspace-view-xxxxx>"
+    name: "<kommander-workspace-view...>"   # a WorkspaceRole, not a Kubernetes Role
   virtualGroupRef:
     name: workspace-viewers-vg

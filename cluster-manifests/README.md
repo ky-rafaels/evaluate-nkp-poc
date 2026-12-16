@@ -11,36 +11,22 @@ reviewed, versioned file instead of a long command line in someone's shell
 history, and day-2 changes (scaling, upgrades, new node pools) become pull
 requests against that file.
 
-> Written against **NKP 2.17**. The core flags (`--dry-run`, `--output=yaml`,
-> `--output-directory`) have been stable across DKP/NKP 2.x and work the same
-> way for every provider. Run `nkp create cluster nutanix --help` on your own
-> CLI to confirm flag names for your version. Where this guide goes beyond the
-> Nutanix docs, it says so in a **Note (inferred)** callout.
+> Checked against the **NKP 2.19** documentation (*Creating the NKP
+> Management Cluster using CLI*, *Creating Advanced CLI Clusters*,
+> *Pre-provisioned: Output Directory YAML*, *Making the New Cluster
+> Self-Managed*). NKP 2.19 installs Kubernetes 1.36 by default and uses
+> Cilium as the default CNI. Run `nkp create cluster nutanix --help` on your
+> own CLI to confirm flag names for your exact version. Where this guide goes
+> beyond the Nutanix docs, it says so in a **Note (inferred)** callout.
 
 ## What is in this folder
 
-The files here were captured from the lab that the other walkthroughs in this
-repo run against. That lab uses **pre-provisioned** hosts rather than Nutanix
-VMs, so the cluster files are a reference for what raw dry-run output looks
-like and how the folder is laid out. The process in this guide is the same for
-both providers; only the create flags and some object kinds differ (see
-[Pre-provisioned clusters](#pre-provisioned-clusters)).
-
 | Path | What it is |
 | --- | --- |
-| [`00-common/coredns.yaml`](./00-common/coredns.yaml) | CoreDNS `Corefile` with static `hosts` entries for the lab registry, Gitea and Keycloak. Applied to both clusters. |
-| [`01-mgmt-cluster/nkp-2-17.yaml`](./01-mgmt-cluster/nkp-2-17.yaml) | Dry-run output for the self-managed **management cluster** `nkp-2-17` (namespace `default`). |
-| [`01-mgmt-cluster/mgmt-preprovisioned_inventory.yaml`](./01-mgmt-cluster/mgmt-preprovisioned_inventory.yaml) | Host inventory for the management cluster (pre-provisioned only). |
-| [`01-mgmt-cluster/kommander-install.conf`](./01-mgmt-cluster/kommander-install.conf) | Kommander `Installation` config: which platform apps are enabled on the management cluster. |
-| [`01-mgmt-cluster/metallb.yaml`](./01-mgmt-cluster/metallb.yaml) | MetalLB `IPAddressPool` (`192.168.1.30-40`) and `L2Advertisement`. |
-| [`01-mgmt-cluster/bootstrap-config.conf`](./01-mgmt-cluster/bootstrap-config.conf) | Kubeconfig for the temporary KIND bootstrap cluster. See [Secrets already in this folder](#secrets-already-in-this-folder). |
-| `01-mgmt-cluster/{auth,dex,gitea,image-registry}/` | Platform add-ons applied after the cluster is up (Dex connector, CA overrides, Gitea, in-cluster registry). |
-| [`02-sn-cluster-1/workload-nkp-2-17.yaml`](./02-sn-cluster-1/workload-nkp-2-17.yaml) | Dry-run output for the **workload cluster** `nkp-workload-1`, created in the `edge-clusters` workspace namespace and using a registry mirror. |
-| [`02-sn-cluster-1/worker-preprovisioned-inventory.yaml`](./02-sn-cluster-1/worker-preprovisioned-inventory.yaml) | Host inventory for `nkp-workload-1` (pre-provisioned only). |
-| [`02-sn-cluster-1/metallb.yaml`](./02-sn-cluster-1/metallb.yaml) | MetalLB pool (`192.168.1.19-29`) for the workload cluster. |
+| [`00-mgmt-cluster/dex/ca-overrides.yaml`](./00-mgmt-cluster/dex/ca-overrides.yaml) | A Dex overrides `ConfigMap` for the management cluster that mounts the lab Keycloak CA, so Dex trusts a Keycloak IdP with a self-signed certificate. |
 
-A Nutanix cluster you export with this guide goes in a new folder next to
-these, for example `cluster-manifests/03-nutanix-cluster/`.
+The cluster you export with this guide goes in a folder next to it, for
+example `cluster-manifests/01-nutanix-cluster/`.
 
 ### What a Nutanix dry run produces
 
@@ -48,21 +34,21 @@ The output is a multi-document YAML stream. For the Nutanix provider expect:
 
 | Kind | Purpose |
 | --- | --- |
-| `Cluster` | The CAPI cluster. In recent NKP releases it points at an NKP `ClusterClass`, and almost every setting (Prism Central endpoint, control plane VIP, VM sizes, subnets, images, CSI storage container, registry mirror) is a variable under `spec.topology`. Control plane and worker replica counts are under `spec.topology.controlPlane` and `spec.topology.workers.machineDeployments`. |
-| `Secret` | Prism Central credentials, the etcd encryption key, and registry credentials if you passed them. |
+| `Cluster` | The CAPI cluster. On Nutanix it points at an NKP `ClusterClass`, and almost every setting (Prism Central endpoint, control plane VIP, VM sizes, subnets, images, CSI storage container, registry mirror) is a variable under `spec.topology`. Control plane and worker replica counts are under `spec.topology.controlPlane` and `spec.topology.workers.machineDeployments`. |
+| `Secret` | Prism Central credentials (for CAPI, CSI and the Prism Central onboarding agent), the etcd encryption key, and registry credentials if you passed them. |
 | `ConfigMap`, `ClusterResourceSet` (some releases) | Add-ons installed into the new cluster at boot. |
 
-> **Note (inferred):** The exact object list depends on the NKP release. Older
-> releases emitted separate `NutanixCluster`, `NutanixMachineTemplate`,
-> `KubeadmControlPlane` and `MachineDeployment` objects instead of a
-> topology-based `Cluster`. Run the `yq ea '.kind'` command in
-> [Step 4](#step-4-review-the-manifests) to see what your CLI produced.
+NKP 2.19 calls Nutanix (and EKS) clusters *ClusterClass-based clusters*: they
+are the ones that get per-cluster upgrades from the UI. Run the
+`yq ea '.kind'` command in [Step 4](#step-4-review-the-manifests) to see
+exactly what your CLI produced.
 
 Everything except the `Secret` objects is safe to keep in Git.
 
 ## Prerequisites
 
-- The `nkp` CLI matching your NKP version, and `kubectl`.
+- The `nkp` CLI matching your NKP version (`nkp version`), `kubectl` 1.36.x
+  for NKP 2.19, and Docker or Podman for the bootstrap cluster.
 - [`yq` v4](https://github.com/mikefarah/yq) (the Go version by mikefarah) for
   the sanitizing steps. The Python `yq` wrapper has a different syntax and will
   not run these commands.
@@ -73,8 +59,13 @@ Everything except the `Secret` objects is safe to keep in Git.
   `nkp create image nutanix`).
 - Free IPs on that subnet: one for the control plane VIP and a range for
   `LoadBalancer` Services.
-- An SSH **public** key to put on the nodes. The Nutanix provider only needs
-  the public key, so no private key ends up in the manifests.
+- An SSH **public** key and a user name to put on the nodes (optional). The
+  Nutanix provider only needs the public key, so no private key ends up in the
+  manifests.
+- For a connected cluster that doesn't use a registry mirror: a Nutanix
+  Docker Hub user name and access token. NKP 2.19 pulls its platform images
+  from `docker.io/nutanix` with them (see *Generating a Docker Hub Access
+  Token* in the NKP docs).
 - For a **workload cluster**: a kubeconfig for the management cluster, and the
   workspace namespace you want the cluster to land in.
 
@@ -90,10 +81,8 @@ uses:
 
 ```
 cluster-manifests/
-├── 00-common/            # config applied to every cluster
-├── 01-mgmt-cluster/      # management cluster + its platform add-ons
-├── 02-sn-cluster-1/      # first workload cluster
-└── 03-nutanix-cluster/   # the cluster you export with this guide
+├── 00-mgmt-cluster/      # management cluster + its platform add-ons
+└── 01-nutanix-cluster/   # the workload cluster you export with this guide
 ```
 
 Add a `.gitignore` in your repo so raw, unsanitized output can never be
@@ -115,24 +104,30 @@ sensitive ends up in your shell history or in the repo.
 ```sh
 export CLUSTER_NAME=nkp-nutanix-1
 export CLUSTER_NAMESPACE=edge-clusters            # workspace namespace; omit for the mgmt cluster
-export OUT_DIR=cluster-manifests/03-nutanix-cluster
+export OUT_DIR=cluster-manifests/01-nutanix-cluster
 mkdir -p "$OUT_DIR"
 
 # Prism Central
 export NUTANIX_USER=admin                         # never commit
 export NUTANIX_PASSWORD='...'                     # keep in single quotes; never commit
-export NUTANIX_ENDPOINT=pc.example.com
-export NUTANIX_PORT=9440
+export NUTANIX_ENDPOINT=https://pc.example.com:9440   # host, host:port, or URL
 export NUTANIX_PE_CLUSTER=pe-cluster-1            # Prism Element cluster name
 export NUTANIX_SUBNET=vm-subnet-1
-export NUTANIX_STORAGE_CONTAINER=default-container
-export NKP_IMAGE=nkp-rocky-9.x-release-1.xx.x     # image name in Prism Central
+export NUTANIX_STORAGE_CONTAINER=default-container  # must be on that PE cluster
+export NKP_IMAGE=nkp-rocky-9.8-release-1.36.x     # image name in Prism Central
 
 # Networking
-export CONTROL_PLANE_VIP=10.0.0.50
-export LB_IP_RANGE=10.0.0.60-10.0.0.70
+export CONTROL_PLANE_VIP=10.0.0.50                # static, outside DHCP/IPAM
+export LB_IP_RANGE=10.0.0.60-10.0.0.70            # the NKP UI uses the first IP
+export POD_CIDR=192.168.0.0/16                    # NKP default; can't change later
+export SERVICE_CIDR=10.96.0.0/12                  # NKP default; can't change later
 
+export SSH_USERNAME=nutanix
 export SSH_PUBLIC_KEY_FILE=~/.ssh/nkp-lab.pub
+
+# Nutanix Docker Hub credentials (connected clusters without a mirror)
+export NUTANIX_REGISTRY_USERNAME=...              # never commit
+export NUTANIX_REGISTRY_PASSWORD='...'            # access token; never commit
 ```
 
 ## Step 3: Run the create command with `--dry-run`
@@ -145,7 +140,7 @@ Take the exact command you would use to build the cluster and add
 nkp create cluster nutanix \
   --cluster-name "$CLUSTER_NAME" \
   --namespace "$CLUSTER_NAMESPACE" \
-  --endpoint "https://$NUTANIX_ENDPOINT:$NUTANIX_PORT" \
+  --endpoint "$NUTANIX_ENDPOINT" \
   --control-plane-endpoint-ip "$CONTROL_PLANE_VIP" \
   --control-plane-prism-element-cluster "$NUTANIX_PE_CLUSTER" \
   --control-plane-subnets "$NUTANIX_SUBNET" \
@@ -155,7 +150,12 @@ nkp create cluster nutanix \
   --worker-vm-image "$NKP_IMAGE" \
   --csi-storage-container "$NUTANIX_STORAGE_CONTAINER" \
   --kubernetes-service-load-balancer-ip-range "$LB_IP_RANGE" \
+  --kubernetes-pod-network-cidr "$POD_CIDR" \
+  --kubernetes-service-cidr "$SERVICE_CIDR" \
+  --ssh-username "$SSH_USERNAME" \
   --ssh-public-key-file "$SSH_PUBLIC_KEY_FILE" \
+  --nutanix-registry-username "$NUTANIX_REGISTRY_USERNAME" \
+  --nutanix-registry-password "$NUTANIX_REGISTRY_PASSWORD" \
   --kubeconfig "$MGMT_KUBECONFIG" \
   --dry-run \
   --output=yaml \
@@ -163,23 +163,34 @@ nkp create cluster nutanix \
 ```
 
 The CLI reads `NUTANIX_USER` and `NUTANIX_PASSWORD` from the environment and
-writes them into a credentials `Secret` in the output. That is why the output
-goes to a `*.raw.yaml` file first.
+writes them into credentials `Secret`s in the output, along with any registry
+credentials you passed. That is why the output goes to a `*.raw.yaml` file
+first. `--namespace` must be the workspace namespace the cluster belongs to.
 
 Common additions:
 
 | Need | Flags |
 | --- | --- |
-| Pull images through a registry mirror (as `02-sn-cluster-1` does) | `--registry-mirror-url`, plus `--registry-mirror-username` / `--registry-mirror-password` if it needs a login |
-| Self-signed Prism Central certificate (lab only) | `--insecure` |
+| Pull images through a registry mirror | `--registry-mirror-url`, plus `--registry-mirror-username` / `--registry-mirror-password` / `--registry-mirror-cacert` as needed. With a mirror, the `--nutanix-registry-*` flags are optional. |
+| Air-gapped | `--airgapped` and either `--bundle <image bundles>` or the registry mirror flags (not both); leave out `--nutanix-registry-*` |
+| Authenticate to another registry, or raise Docker Hub pull limits | `--registry-url`, `--registry-username`, `--registry-password`, `--registry-cacert` |
+| Prism Central with a self-signed certificate | `--additional-trust-bundle <base64 CA cert>` (preferred), or `--insecure` for a lab |
+| Reach the API server from outside the node subnet (for example a floating IP) | `--control-plane-external-endpoint <IP or DNS name>` |
+| Custom NTP servers (required air-gapped) | `--ntp-servers=ntp1.example.com,ntp2.example.com` |
+| Don't register the cluster in Prism Central | `--onboard-to-prism-central=false` |
+| GPU or special-hardware workers | `--worker-vm-profile <Prism Central VM profile>` |
+| HTTP proxy | `--http-proxy`, `--https-proxy`, `--no-proxy` |
+| FIPS | `--fips` (the VM image must be built with FIPS) |
 | Node counts and sizes | `--control-plane-replicas`, `--worker-replicas`, and the `--control-plane-*` / `--worker-*` vCPU, memory and disk flags |
-| The **management cluster** | Drop `--kubeconfig` and `--namespace`. When you build it for real, add `--self-managed`, which moves the CAPI objects into the new cluster after it is up. |
+| The **management cluster** | Drop `--kubeconfig` and `--namespace`, and add `--self-managed`, which moves the CAPI objects into the new cluster after it is up. |
 
-> **Note (inferred):** These flag names come from the NKP 2.x
-> `nkp create cluster nutanix` CLI reference and public NKP walkthroughs, not
-> from a run against NKP 2.17 for this guide. Some names (subnets, images,
-> sizing) have changed between releases. Confirm them with
-> `nkp create cluster nutanix --help` before you run the command.
+> **Note (inferred):** The NKP 2.19 docs show these flags for creating a
+> management cluster. The replica and sizing flags aren't in that example;
+> confirm their names with `nkp create cluster nutanix --help`.
+
+`nkp create cluster` runs preflight checks against Prism Central (for example
+that the VM image exists). Skip one only when the check itself is wrong, with
+`--skip-preflight-checks=<CheckName>`.
 
 ### Optional: one file per object
 
@@ -187,6 +198,7 @@ Add `--output-directory` to have the CLI write each object to its own file
 instead of one long stream:
 
 ```sh
+mkdir -p "$OUT_DIR/raw"     # the directory must already exist
 nkp create cluster nutanix ... --dry-run --output=yaml --output-directory="$OUT_DIR/raw"
 ```
 
@@ -231,10 +243,15 @@ Check the values that are easy to get wrong and hard to change later:
 | Prism Element cluster, subnet, image, VM size | the `nutanix.machineDetails` blocks for the control plane and each worker pool |
 | Namespace matches the target workspace | `yq '.metadata.namespace' FILE \| grep -v '^---' \| sort -u` |
 
-> **Note (inferred):** The variable paths follow the open source
-> [CAPI runtime extensions for Nutanix](https://nutanix-cloud-native.github.io/cluster-api-runtime-extensions-nutanix/customization/nutanix/)
-> that NKP's ClusterClass is built on. NKP may nest them slightly
-> differently; the `yq ... | .spec` command above shows the real structure.
+The NKP 2.19 docs confirm the shape: settings live in
+`spec.topology.variables`, in the variable named `clusterConfig` (for example
+`clusterConfig.addons.cni` for the Cilium CNI in *Creating a Nutanix Cluster
+With Custom Cilium Configuration*).
+
+> **Note (inferred):** The field names inside `clusterConfig` follow the open
+> source [CAPI runtime extensions for Nutanix](https://nutanix-cloud-native.github.io/cluster-api-runtime-extensions-nutanix/customization/nutanix/)
+> that NKP's ClusterClass is built on. The `yq ... | .spec` command above
+> shows the real structure.
 
 This is also the moment to make changes the CLI has no flag for, such as
 extra API server arguments, node labels or a second worker pool. Edit the YAML
@@ -255,11 +272,13 @@ Expect secrets like these:
 | --- | --- | --- |
 | `<cluster>-pc-credentials` | Prism Central user and password used by CAPI | Infrastructure admin access to your Nutanix environment. |
 | `<cluster>-pc-credentials-for-csi` | Prism credentials used by the Nutanix CSI driver | Same as above. |
+| `<cluster>-pc-credentials-for-konnector-agent` | Prism credentials for the agent that onboards the cluster to Prism Central | Same as above. |
 | `<cluster>-etcd-encryption-config` | The AES key that encrypts Secrets at rest in etcd | Anyone with it can read the cluster's Secrets from an etcd backup. |
-| Registry credential secrets | Registry mirror user and password | Only present if you passed `--registry-mirror-username/password`. |
+| Registry credential secrets | Registry mirror, registry or Nutanix Docker Hub user and password | Only present if you passed those flags. |
 
-> **Note (inferred):** Secret names vary by release. Trust the `yq` listing
-> above over this table.
+The three `pc-credentials` names are the ones the NKP 2.19 *Updating Prism
+Central Credentials* page uses. The `konnector-agent` Secret is documented for
+management clusters; trust the `yq` listing above for the rest.
 
 `data:` values are only base64-encoded, not encrypted. Treat them as plain text.
 
@@ -288,11 +307,9 @@ Pick one way to keep the secret part:
    Re-running the dry run generates a *new* key, so the file from this run is
    the only copy that matches the cluster.
 
-2. **Encrypt it with SOPS and commit the encrypted file.** The management
-   cluster in this repo already has SOPS support configured
-   (`ageEncryptionSecretName: sops-age` in
-   [`kommander-install.conf`](./01-mgmt-cluster/kommander-install.conf)), so
-   Flux can decrypt it if you later deliver these manifests with GitOps:
+2. **Encrypt it with SOPS and commit the encrypted file.** Flux can decrypt
+   SOPS files with an age key if you later deliver these manifests with
+   GitOps:
 
    ```sh
    sops --encrypt --age "$AGE_PUBLIC_KEY" \
@@ -302,10 +319,13 @@ Pick one way to keep the secret part:
    ```
 
 3. **Store it in an external vault** and sync it with External Secrets
-   Operator, which is also enabled in `kommander-install.conf`
-   (`external-secrets: enabled: true`). Commit only the `ExternalSecret`
-   objects. This is the best fit for Prism Central credentials, which are
-   usually rotated on a schedule.
+   Operator. Commit only the `ExternalSecret` objects. This is the best fit
+   for Prism Central credentials, which are usually rotated on a schedule.
+
+   > **Note (inferred):** Neither SOPS decryption for NKP's Flux nor External
+   > Secrets Operator appears in the NKP 2.19 platform application tables, so
+   > check what your installation offers (`nkp install kommander --init`
+   > shows the configurable applications) before relying on either.
 
 Finally, take out environment-specific values you don't want published, such
 as real IPs or internal hostnames, if this repo is shared outside your team.
@@ -323,7 +343,7 @@ git status --short                                   # no *.raw.yaml, no secrets
 git diff --cached | grep -nE 'kind: Secret|PRIVATE KEY|password' || echo "clean"
 gitleaks git --staged --no-banner                    # optional, recommended
 
-git commit -m "Add $CLUSTER_NAME cluster manifests (NKP 2.17 dry run)"
+git commit -m "Add $CLUSTER_NAME cluster manifests (NKP 2.19 dry run)"
 git push -u origin clusters/$CLUSTER_NAME
 ```
 
@@ -348,8 +368,15 @@ kubectl --kubeconfig "$MGMT_KUBECONFIG" create -f "$OUT_DIR/$CLUSTER_NAME.yaml"
 # watch it come up: VMs appear in Prism Central within a few minutes
 nkp describe cluster -c "$CLUSTER_NAME" -n "$CLUSTER_NAMESPACE" --kubeconfig "$MGMT_KUBECONFIG"
 kubectl --kubeconfig "$MGMT_KUBECONFIG" -n "$CLUSTER_NAMESPACE" wait \
-  --for=condition=ControlPlaneReady "clusters/$CLUSTER_NAME" --timeout=30m
+  --for=condition=Available=True "clusters/$CLUSTER_NAME" --timeout=30m
 ```
+
+If you used `--output-directory`, apply the folder instead:
+`kubectl create -f "$OUT_DIR/raw/"` (after moving the Secret files out of it).
+
+You can also do this step in the NKP UI: in the workspace, choose **Actions >
+Add Cluster > Upload YAML to Create a Cluster** and paste the committed file.
+Apply the secrets with `kubectl` first.
 
 Because it was created in a workspace namespace, NKP attaches the cluster to
 that workspace automatically, and it shows up in the NKP UI.
@@ -364,7 +391,7 @@ kubectl --kubeconfig ~/.kube/$CLUSTER_NAME.conf get nodes
 
 The Nutanix provider configures the `LoadBalancer` IP range and the Nutanix
 CSI storage class from the flags you passed, so there is no separate MetalLB
-file to apply as there is for the pre-provisioned clusters in this folder.
+file to apply as there is for pre-provisioned clusters.
 
 **Management cluster:** the CLI creates a temporary KIND bootstrap cluster,
 creates the cluster there, then moves the CAPI objects into the new cluster
@@ -372,37 +399,49 @@ creates the cluster there, then moves the CAPI objects into the new cluster
 cluster yourself and apply the files to it:
 
 ```sh
-nkp create bootstrap
+nkp create bootstrap --kubeconfig $HOME/.kube/config
 kubectl apply -f "$OUT_DIR/secrets/$CLUSTER_NAME-secrets.yaml"
 kubectl create -f "$OUT_DIR/$CLUSTER_NAME.yaml"
-# wait for the cluster, then:
+kubectl wait --for=condition=Available=True "clusters/$CLUSTER_NAME" --timeout=30m
+
+# pivot: run the CAPI controllers in the new cluster and move the objects there
 nkp get kubeconfig -c "$CLUSTER_NAME" > ~/.kube/mgmt.conf
+nkp create capi-components --kubeconfig ~/.kube/mgmt.conf
 nkp move capi-resources --to-kubeconfig ~/.kube/mgmt.conf
-nkp delete bootstrap
-nkp install kommander --installer-config cluster-manifests/01-mgmt-cluster/kommander-install.conf \
-  --kubeconfig ~/.kube/mgmt.conf
+nkp delete bootstrap --kubeconfig $HOME/.kube/config
+
+# install the platform (Kommander) from a reviewed config file
+nkp install kommander --init > kommander.yaml        # then edit and commit it
+nkp install kommander --installer-config kommander.yaml --kubeconfig ~/.kube/mgmt.conf
 ```
 
-> **Note (inferred):** The manual bootstrap and `move` sequence follows the
-> documented DKP/NKP flow; confirm subcommand names with `nkp --help` for your
-> release. For an evaluation, running `nkp create cluster nutanix ...
-> --self-managed` with the same flags you used for the dry run is simpler and
-> gives the same result. The committed file is then your record of what was
-> built.
+This is the documented NKP 2.19 sequence for making a cluster self-managed
+(shown in the docs for pre-provisioned clusters; the commands are the same for
+every provider). For an evaluation, running `nkp create cluster nutanix ...
+--self-managed` with the same flags you used for the dry run is simpler and
+gives the same result. The committed file is then your record of what was
+built.
 
 ## Step 8: Make day-2 changes through Git
 
 From now on, the committed YAML is the source of truth.
 
 1. Edit the manifest in a branch, for example raise a worker pool's
-   `replicas` under `spec.topology.workers.machineDeployments`, or change
-   `spec.topology.version` for a Kubernetes upgrade.
+   `replicas` under `spec.topology.workers.machineDeployments`, or add a
+   worker pool.
 2. Open a PR and review the diff.
 3. After merge, apply the change to the management cluster:
 
    ```sh
    kubectl --kubeconfig "$MGMT_KUBECONFIG" apply -f "$OUT_DIR/$CLUSTER_NAME.yaml"
    ```
+
+For **NKP version upgrades**, use the NKP upgrade workflow (the UI or the
+CLI) instead of editing `spec.topology.version` by hand. In NKP 2.19 it
+upgrades the cluster's platform applications first, then Kubernetes and the
+cluster infrastructure, and the management cluster must be upgraded first.
+Re-export the manifest afterwards and commit it, so Git matches the cluster
+again.
 
 To check whether the live cluster has drifted from Git:
 
@@ -416,41 +455,41 @@ delivers apps.
 
 ## Pre-provisioned clusters
 
-The clusters already in this folder were built on pre-provisioned hosts. The
-process is the same; only these parts differ:
+The process is the same for clusters built on pre-provisioned hosts; only
+these parts differ:
 
 - **Create command:** `nkp create cluster preprovisioned` with
-  `--control-plane-endpoint-host`, `--pre-provisioned-inventory-file` (for
-  example [`02-sn-cluster-1/worker-preprovisioned-inventory.yaml`](./02-sn-cluster-1/worker-preprovisioned-inventory.yaml))
-  and `--ssh-private-key-file`, plus the same `--dry-run --output=yaml`.
+  `--control-plane-endpoint-host` (and `--virtual-ip-interface` for a
+  kube-vip VIP), `--override-secret-name` if you use overrides, and the same
+  `--dry-run --output=yaml`. The hosts are defined beforehand in
+  `PreprovisionedInventory` objects whose names match the cluster name.
 - **Objects:** separate `KubeadmControlPlane`, `MachineDeployment`,
-  `PreprovisionedCluster`, `PreprovisionedMachineTemplate` and
-  `PreprovisionedInventory` objects instead of a topology-based `Cluster`.
+  `PreprovisionedCluster` and `PreprovisionedMachineTemplate` objects instead
+  of a topology-based `Cluster`.
 - **Secrets:** a `<cluster>-ssh-key` Secret holding the nodes' SSH
-  **private** key, and `containerd-configuration` Secrets for the registry
-  mirror, instead of Prism Central credentials.
-- **Add-ons:** MetalLB pools (`metallb.yaml`) are applied after the cluster is
-  up.
+  **private** key, and registry mirror credentials, instead of Prism Central
+  credentials.
+- **Add-ons:** MetalLB pools are applied after the cluster is up, and the
+  default `localvolumeprovisioner` storage is not meant for production.
 
-## Secrets already in this folder
+## Secrets in this repository's history
 
-The two pre-provisioned dry-run files in this folder were committed
-**before** sanitizing, so they still include their `Secret` objects: the etcd
-encryption keys and the SSH private key for the lab nodes.
-`01-mgmt-cluster/bootstrap-config.conf` is a kubeconfig with a client
-certificate and key for the KIND bootstrap cluster, which is deleted after the
-management cluster is built.
-
-They are kept so you can see exactly what raw dry-run output looks like. They
-belong to a disposable lab. **Do not reuse these keys, and do not commit files
-like these for any cluster you keep.** Removing a secret in a later commit
-does not remove it from Git history, so if you commit one by mistake, rotate it
-(new credentials, new keys) rather than relying on deleting the file.
+Earlier commits of this repository held raw pre-provisioned dry-run output
+from the lab (an NKP 2.17 management and workload cluster), including etcd
+encryption keys, an SSH private key and a bootstrap kubeconfig with a client
+key. Those files have been removed, but they are still in Git history. They
+belonged to a disposable lab: **do not reuse them**, and treat anything
+committed by mistake the same way: rotate it (new credentials, new keys)
+rather than relying on deleting the file.
 
 ## References
 
-- NKP documentation on the Nutanix portal: *Creating a Nutanix cluster* and the
-  `nkp create cluster nutanix` CLI reference (requires a portal login).
+- NKP 2.19 documentation on the Nutanix portal:
+  [Creating the NKP Management Cluster using CLI](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-nutanix-custom-create-mgmtcluster-t.html),
+  [Creating Advanced CLI Clusters](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-create-dvanced-cli-clusters-t.html),
+  [Making the New Cluster Self-Managed](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-preprov-make-cluster-self-managed-t.html),
+  [Creating a Nutanix Cluster With Custom Cilium Configuration](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-create-cluster-custom-cilium-configuration-t.html) and
+  [Updating Prism Central Credentials on Deployed NKP Clusters](https://portal.nutanix.com/page/documents/details?targetId=Nutanix-Kubernetes-Platform-v2_19:top-update-pc-credentials-on-deployed-nkp-clusters-t.html).
 - [CAPI runtime extensions for Nutanix: cluster customization](https://nutanix-cloud-native.github.io/cluster-api-runtime-extensions-nutanix/customization/nutanix/):
   the topology variables a Nutanix `Cluster` uses.
 - [Cluster API concepts](https://cluster-api.sigs.k8s.io/user/concepts) and
