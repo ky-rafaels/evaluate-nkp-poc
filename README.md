@@ -1,16 +1,6 @@
-# POC Test Cases
+# How to use this repo
 
-The walkthroughs and manifests in this repository are checked against the
-**NKP 2.19** documentation, the docs for the NKP 2.19.1 release used in this
-evaluation. Each walkthrough marks anything the docs don't cover with a
-**Note (inferred)** callout.
-
-- Workspaces and Tenants
-    - OIDC groups and aligning RBAC to Workspaces
-- Projects and Gitops
-    - Deploying httpbin from Git with a Project GitOps source
-- Working with Cluster yaml Manifests and CAPI
-- Sample app (httpbin) with ingress and cert-manager
+TODO
 
 ## Workspaces and Tenants
 
