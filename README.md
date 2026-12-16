@@ -15,13 +15,13 @@ examples target **NKP v2.19.1**.
 
 **Suggested order.** Each walkthrough builds on the one before it:
 
-1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): build
+1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): example of building
    a workload cluster from YAML kept in Git.
 2. [Workspaces and Tenants](#workspaces-and-tenants): give a team's IdP group
    access to its clusters.
 3. [Projects and Gitops](#projects-and-gitops): deploy an app to those
    clusters from Git with Flux.
-4. [Ingress and Certs](#ingress-and-certs): expose that app over HTTPS.
+4. [Ingress and Certs](#ingress-and-certs): expose that app over HTTPS using NKP traefik ingress controller.
 
 The apps the walkthroughs deploy, such as httpbin, Keycloak and Gitea, are in
 [`sample-apps/`](./sample-apps/). Names such as `nkp-workload-1` are examples:
