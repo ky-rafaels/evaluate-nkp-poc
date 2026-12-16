@@ -1,21 +1,22 @@
-# Configuration Example: Add External Image Registries (Harbor)
+# Configuration Example: Add External Image Registries
 
 > **Configuration example.** This is an add-on to the
 > [Cluster Manifests](../../README.md) walkthrough, not a walkthrough of its
 > own. It shows how to add external image registries to an NKP cluster's
-> `Cluster` definition, using Harbor as the registry.
+> `Cluster` definition. It assumes you already run Harbor or another
+> registry; the examples use Harbor names.
 
 Most production NKP clusters don't pull images straight from the internet.
 They pull through a registry the team runs, such as Harbor, which caches
 upstream images, avoids Docker Hub rate limits, and holds the team's own
-images. This page points an NKP cluster on Nutanix at Harbor in two ways:
+images. This page points an NKP cluster on Nutanix at that registry in two ways:
 
 - **Global image registry mirror** (`globalImageRegistryMirror`): every node's
-  containerd tries Harbor first for *every* image (docker.io, registry.k8s.io,
-  quay.io, and so on), and falls back to the upstream registry if Harbor
-  doesn't have it.
+  containerd tries the registry first for *every* image (docker.io, registry.k8s.io,
+  quay.io, and so on), and falls back to the upstream registry if the
+  mirror doesn't have it.
 - **Private image registry** (`imageRegistries`): credentials and a CA
-  certificate for pulling your own images from Harbor by name, for example
+  certificate for pulling your own images from the registry by name, for example
   `harbor.example.com/apps/my-app:1.0`, with no `imagePullSecrets` in your
   Pods.
 
@@ -42,85 +43,90 @@ your own.
 
 ## Before you start
 
-- A Harbor instance (v2.x) that the cluster's node subnet can reach on 443,
-  and admin access to it.
+- Harbor or another OCI registry that is already running and that the
+  cluster's node subnet can reach on 443, with a pull-only account for the
+  nodes (see [Step 1](#step-1-collect-your-registry-details)).
 - The [bastion host](../../../getting-started/README.md) with `nkp`, `kubectl`, and
   [`yq` v4](https://github.com/mikefarah/yq) (the Go version) and `jq` for
   the patch commands.
 - A kubeconfig for the management cluster (`$MGMT_KUBECONFIG`), unless you
   are building the management cluster itself.
 
-## Step 1: Prepare Harbor
+## Step 1: Collect your registry details
 
-### Create a Docker Hub proxy-cache project
+This example assumes you **already run Harbor or another OCI registry**
+(Nexus, Artifactory, Quay, GitLab, a cloud registry and so on) that the
+cluster's nodes can reach. You don't set up anything new in the registry:
+you collect four things from it and put them in the cluster configuration.
 
-A proxy-cache project fetches an image from its upstream the first time it is
-asked for, then serves it from Harbor.
+| What | Example value | Used for |
+| --- | --- | --- |
+| **Mirror URL**: the registry host plus the path of the repository that caches or holds upstream images | `https://harbor.example.com/dockerhub-proxy` | `globalImageRegistryMirror.url` |
+| **Private registry URL**: the host (optionally with a path) of the repository that holds your own images | `https://harbor.example.com` | `imageRegistries[].url` |
+| **Pull credentials**: a user or service account with read-only pull access to both | `robot$nkp-pull` and its secret | `username`, `password` in the Secrets |
+| **CA certificate** of the registry's TLS certificate, PEM. Skip it if a public CA that the node OS already trusts signed the certificate | `registry-ca.crt` | `ca.crt` in the Secrets |
 
-1. In Harbor, go to **Administration > Registries > New Endpoint**. Choose
-   **Provider** `Docker Hub`, name it `docker-hub`, and add a Docker Hub user
-   and access token so Harbor itself isn't rate limited. Click **Test
-   Connection**, then **OK**.
-2. Go to **Projects > New Project**. Name it `dockerhub-proxy`, turn on
-   **Proxy Cache**, and select the `docker-hub` endpoint. Leave it private.
-
-The mirror URL is the Harbor host plus the project name:
-`https://harbor.example.com/dockerhub-proxy`. CAREN writes it into
-containerd's default `hosts.toml` as
-`https://harbor.example.com/v2/dockerhub-proxy` with `override_path = true`,
-so a pull of `docker.io/library/nginx:1.27` is requested from Harbor as
-`dockerhub-proxy/library/nginx:1.27`.
-
-**Which images go through the proxy.** The global mirror is a single default
-for *all* registries, and a Harbor proxy-cache project has a single upstream.
-With a Docker Hub project, Docker Hub images (including NKP 2.19's platform
-images under `docker.io/nutanix`) are cached; an image from another registry
-such as `registry.k8s.io/pause` is not found in the project, so containerd
-falls back to the upstream registry. Keep that in mind: an image from
-another registry whose path also exists on Docker Hub would be served from
-Docker Hub.
-
-> For an **air-gapped** cluster, don't use a proxy cache. Create a normal
-> project (for example `nkp`), push the NKP image bundles into it with
-> `nkp push bundle ... --to-registry harbor.example.com/nkp` and point the
-> mirror at `https://harbor.example.com/nkp`. See *Pushing the bundles to
-> your registry* in the NKP air-gapped documentation for the exact command for
-> your release.
-
-### Create a private project for your own images
-
-Go to **Projects > New Project**, name it `apps`, leave **Access Level**
-private, and leave **Proxy Cache** off. Push your images to
-`harbor.example.com/apps/<image>:<tag>`.
-
-### Create a robot account
-
-Nodes authenticate as a Harbor robot account with pull-only access.
-
-1. Go to **Administration > Robot Accounts > New Robot Account** (Harbor
-   2.2 and later).
-2. Name it `nkp-pull`, pick an expiration, and grant **Pull Repository** on
-   the `dockerhub-proxy` and `apps` projects (and **Read** on artifacts if
-   your Harbor version lists it separately).
-3. Copy the name (Harbor shows it as `robot$nkp-pull`) and the secret. The
-   secret is shown only once.
-
-You can use separate robot accounts for the mirror and the private project if
-you want to rotate them independently; this example uses one.
-
-### Get Harbor's CA certificate
-
-Skip this if Harbor's certificate is signed by a public CA that the node OS
-already trusts.
+Check that the bastion can reach the registry and that the credentials work
+before you put them in a cluster:
 
 ```sh
-curl -fsSk https://harbor.example.com/api/v2.0/systeminfo/getcert -o harbor-ca.crt
-openssl x509 -in harbor-ca.crt -noout -subject -enddate
+export REGISTRY_USER='robot$nkp-pull'        # single quotes: $ is part of a Harbor robot name
+read -rs REGISTRY_PASSWORD && export REGISTRY_PASSWORD
+
+openssl s_client -connect harbor.example.com:443 -servername harbor.example.com -showcerts </dev/null \
+  | openssl x509 -noout -subject -issuer -enddate
+curl -fsS --cacert registry-ca.crt -u "$REGISTRY_USER:$REGISTRY_PASSWORD" \
+  https://harbor.example.com/v2/dockerhub-proxy/library/nginx/tags/list
 ```
 
-You can also download it in the Harbor UI from any project's
-**Repositories** tab with **Registry Certificate**. Check the fingerprint
-with your Harbor administrator, since `-k` doesn't verify what you fetched.
+The `curl` should print a JSON tag list. A `401` means the credentials are
+wrong or can't pull from that repository; a certificate error means the CA
+file is wrong.
+
+### How the mirror URL is used
+
+CAREN writes the mirror URL into containerd's default `hosts.toml` as
+`<host>/v2/<path>` with `override_path = true`. A pull of
+`docker.io/library/nginx:1.27` through `https://harbor.example.com/dockerhub-proxy`
+is requested as `https://harbor.example.com/v2/dockerhub-proxy/library/nginx/manifests/1.27`.
+So the repository behind the mirror URL must serve images under their
+upstream path without the registry host (`library/nginx`, `nutanix/...`).
+
+The global mirror is a single default for *all* registries (docker.io,
+registry.k8s.io, quay.io and so on), and containerd falls back to the
+upstream registry when the mirror doesn't have an image. Typical setups:
+
+- **Pull-through cache for Docker Hub.** Docker Hub images, including NKP
+  2.19's platform images under `docker.io/nutanix`, are cached. Images from
+  other registries aren't found and fall back to upstream. An image from
+  another registry whose path also exists on Docker Hub would be served from
+  Docker Hub, so check the images your clusters use.
+- **Air-gapped, images pushed in.** A repository that you load with
+  `nkp push bundle ... --to-registry harbor.example.com/nkp`, then point the
+  mirror at `https://harbor.example.com/nkp`. See *Pushing the bundles to
+  your registry* in the NKP air-gapped documentation for the exact command
+  for your release.
+
+### Where to find these in your registry
+
+- **Harbor:** the mirror is a project with **Proxy Cache** turned on (for
+  example `dockerhub-proxy`) or a normal project you push the NKP bundles
+  into; the private registry is any other project (`apps`). Use a robot
+  account with **Pull Repository** on both projects (under
+  **Administration > Robot Accounts**, Harbor 2.2 and later). Download the
+  CA from a project's **Repositories** tab with **Registry Certificate**, or
+  from `https://harbor.example.com/api/v2.0/systeminfo/getcert`.
+- **Nexus, Artifactory, Quay and others:** the mirror is a proxy (remote)
+  repository or group for Docker Hub, or a hosted repository you push the
+  NKP bundles into. Use its Docker endpoint as the mirror URL, including the
+  path if the repository is served under one. Repositories that are served
+  on their own port or host name instead of a path work too: use that host
+  with no path.
+
+> **Note (inferred):** The URL rules above come from CAREN's source
+> (`hosts.toml` template with `override_path`). Registries that expose Docker
+> repositories only under a subdomain or port, such as some Nexus and
+> Artifactory setups, haven't been tested with this example.
 
 ## Step 2: Choose how to apply it
 
@@ -134,28 +140,26 @@ with your Harbor administrator, since `-k` doesn't verify what you fetched.
 
 Add the registry flags to the `nkp create cluster nutanix` command you would
 otherwise run (see [Cluster Manifests, Step 3](../../README.md#step-3-run-the-create-command-with---dry-run)).
-Read the robot secret from a file or prompt so it isn't in your shell history:
+It uses the `REGISTRY_USER`, `REGISTRY_PASSWORD` and `registry-ca.crt` from
+[Step 1](#step-1-collect-your-registry-details):
 
 ```sh
-export HARBOR_USER='robot$nkp-pull'          # single quotes: $ is part of the name
-read -rs HARBOR_PASSWORD && export HARBOR_PASSWORD
-
 nkp create cluster nutanix \
   --cluster-name "$CLUSTER_NAME" \
   ...your other flags... \
   --registry-mirror-url https://harbor.example.com/dockerhub-proxy \
-  --registry-mirror-username "$HARBOR_USER" \
-  --registry-mirror-password "$HARBOR_PASSWORD" \
-  --registry-mirror-cacert harbor-ca.crt \
+  --registry-mirror-username "$REGISTRY_USER" \
+  --registry-mirror-password "$REGISTRY_PASSWORD" \
+  --registry-mirror-cacert registry-ca.crt \
   --registry-url https://harbor.example.com \
-  --registry-username "$HARBOR_USER" \
-  --registry-password "$HARBOR_PASSWORD" \
-  --registry-cacert harbor-ca.crt
+  --registry-username "$REGISTRY_USER" \
+  --registry-password "$REGISTRY_PASSWORD" \
+  --registry-cacert registry-ca.crt
 ```
 
 With a mirror configured, the `--nutanix-registry-username` and
 `--nutanix-registry-password` flags (Nutanix Docker Hub credentials) are
-optional: Harbor's `docker-hub` endpoint does the authenticated pulls.
+optional when your mirror's Docker Hub proxy authenticates to Docker Hub itself.
 
 Add `--dry-run --output=yaml` first and check what the CLI generated:
 
@@ -184,7 +188,7 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
    ```sh
    mkdir -p "$OUT_DIR/secrets"
    cp cluster-manifests/config-examples/external-registries/registry-secrets.yaml "$OUT_DIR/secrets/harbor-registry-secrets.yaml"
-   # edit: password, ca.crt (paste the contents of harbor-ca.crt), namespace
+   # edit: password, ca.crt (paste the contents of registry-ca.crt), namespace
    ```
 
    Or create them directly, which avoids hand-editing PEM indentation:
@@ -192,9 +196,9 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
    ```sh
    for s in harbor-mirror-credentials harbor-registry-credentials; do
      kubectl create secret generic "$s" -n "$CLUSTER_NAMESPACE" \
-       --from-literal=username="$HARBOR_USER" \
-       --from-literal=password="$HARBOR_PASSWORD" \
-       --from-file=ca.crt=harbor-ca.crt \
+       --from-literal=username="$REGISTRY_USER" \
+       --from-literal=password="$REGISTRY_PASSWORD" \
+       --from-file=ca.crt=registry-ca.crt \
        --dry-run=client -o yaml \
      | yq '.metadata.labels."clusterctl.cluster.x-k8s.io/move" = ""' \
      > "$OUT_DIR/secrets/$s.yaml"
@@ -228,9 +232,9 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
    ```sh
    for s in harbor-mirror-credentials harbor-registry-credentials; do
      kubectl --kubeconfig "$MGMT_KUBECONFIG" create secret generic "$s" -n "$CLUSTER_NAMESPACE" \
-       --from-literal=username="$HARBOR_USER" \
-       --from-literal=password="$HARBOR_PASSWORD" \
-       --from-file=ca.crt=harbor-ca.crt
+       --from-literal=username="$REGISTRY_USER" \
+       --from-literal=password="$REGISTRY_PASSWORD" \
+       --from-file=ca.crt=registry-ca.crt
      kubectl --kubeconfig "$MGMT_KUBECONFIG" label secret "$s" -n "$CLUSTER_NAMESPACE" \
        clusterctl.cluster.x-k8s.io/move=
    done
@@ -260,7 +264,7 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
 
 **This rolls every node.** The settings are written into the kubeadm
 bootstrap files, so Cluster API replaces the control plane and worker
-machines one by one with new ones that have the Harbor configuration. Do it
+machines one by one with new ones that have the registry configuration. Do it
 in a maintenance window and watch the rollout:
 
 ```sh
@@ -294,7 +298,7 @@ the kubelet image credential provider configuration is under
 `/etc/kubernetes/image-credential-provider/`.
 
 **Through the mirror.** Run an image from Docker Hub, then look for it in
-Harbor under **Projects > dockerhub-proxy > Repositories**:
+the mirror repository (in Harbor, **Projects > dockerhub-proxy > Repositories**):
 
 ```sh
 export KUBECONFIG=~/.kube/$CLUSTER_NAME.conf
@@ -326,7 +330,7 @@ pull access to the project.
   `ca.crt` values must be identical. CAREN writes one CA file per registry
   host and fails the cluster's topology reconcile if two Secrets give
   different CAs for the same host.
-- **No insecure registries.** CAREN doesn't configure `skip_verify`. Harbor
+- **No insecure registries.** CAREN doesn't configure `skip_verify`. The registry
   must serve a certificate that's trusted by the node OS or given in `ca.crt`,
   and plain `http://` mirrors aren't a good idea outside a throwaway lab.
 - **Credentials precedence.** For images redirected to the mirror, nodes use
