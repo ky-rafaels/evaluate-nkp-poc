@@ -1,0 +1,148 @@
+#cloud-config
+# Bastion host for an NKP evaluation, on Rocky Linux 9
+# (Rocky-9-GenericCloud-Base.latest.x86_64.qcow2).
+#
+# Paste this whole file into Prism Central's Guest Customization field
+# (Cloud-init (Linux), Custom Script) when you create the VM. See
+# getting-started/README.md for the full steps.
+#
+# It creates the `nutanix` user and installs Docker, kubectl, helm and the
+# nkp CLI. Before you paste it, set NKP_CLI_URL_DEFAULT below to your download link
+# from the Nutanix Support Portal.
+#
+# The password below is the well-known Nutanix lab default. Use it only for an
+# evaluation, and change it (or switch to SSH keys) anywhere else.
+
+hostname: nkp-bastion
+fqdn: nkp-bastion.local
+manage_etc_hosts: true
+
+users:
+  - name: nutanix
+    gecos: NKP evaluation user
+    groups: [wheel]
+    sudo: ALL=(ALL) NOPASSWD:ALL
+    shell: /bin/bash
+    lock_passwd: false
+    plain_text_passwd: "Nutanix/4u"
+    # Optional: add your public key so you can log in without the password.
+    # ssh_authorized_keys:
+    #   - ssh-ed25519 AAAA... you@laptop
+
+# Allow SSH password login (the Rocky cloud image turns it off by default).
+ssh_pwauth: true
+chpasswd:
+  expire: false
+
+# Grow the root partition to the disk size you choose in Prism Central.
+growpart:
+  mode: auto
+  devices: ["/"]
+resize_rootfs: true
+
+package_update: true
+packages:
+  - bash-completion
+  - curl
+  - git
+  - jq
+  - tar
+  - unzip
+  - vim-enhanced
+  - wget
+
+write_files:
+  - path: /usr/local/bin/bastion-setup.sh
+    permissions: "0755"
+    owner: root:root
+    content: |
+      #!/usr/bin/env bash
+      # Installs Docker, kubectl, helm and the nkp CLI. Safe to run again:
+      # each step skips a tool that is already installed.
+      #
+      #   sudo /usr/local/bin/bastion-setup.sh
+      #   sudo NKP_CLI_URL='<portal link>' /usr/local/bin/bastion-setup.sh
+      set -euo pipefail
+
+      # ---- Settings ---------------------------------------------------------
+      # NKP version this repo targets.
+      NKP_VERSION="${NKP_VERSION:-v2.19.1}"
+      # Download link for nkp_v2.19.1_linux_amd64.tar.gz from the Nutanix
+      # Support Portal (Downloads > Nutanix Kubernetes Platform). Keep the
+      # single quotes: the link has '&' characters in it.
+      NKP_CLI_URL_DEFAULT='REPLACE_WITH_NUTANIX_PORTAL_DOWNLOAD_URL'
+      NKP_CLI_URL="${NKP_CLI_URL:-${NKP_CLI_URL_DEFAULT}}"
+      # kubectl minor version, matching the Kubernetes version of NKP v2.19.
+      KUBECTL_MINOR="${KUBECTL_MINOR:-v1.36}"
+      # User who gets Docker access and shell completion.
+      BASTION_USER="${BASTION_USER:-nutanix}"
+      # -----------------------------------------------------------------------
+
+      log() { echo "[bastion-setup] $*"; }
+
+      # Docker CE, from Docker's RHEL repo.
+      if ! command -v docker >/dev/null 2>&1; then
+        log "Installing Docker CE"
+        dnf -y remove podman buildah runc >/dev/null 2>&1 || true
+        dnf -y install dnf-plugins-core
+        dnf config-manager --add-repo https://download.docker.com/linux/rhel/docker-ce.repo
+        dnf -y install docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
+      fi
+      systemctl enable --now docker
+      usermod -aG docker "${BASTION_USER}"
+
+      # kubectl, from the Kubernetes community repo (pkgs.k8s.io).
+      if ! command -v kubectl >/dev/null 2>&1; then
+        log "Installing kubectl ${KUBECTL_MINOR}"
+        cat > /etc/yum.repos.d/kubernetes.repo <<REPO
+      [kubernetes]
+      name=Kubernetes
+      baseurl=https://pkgs.k8s.io/core:/stable:/${KUBECTL_MINOR}/rpm/
+      enabled=1
+      gpgcheck=1
+      gpgkey=https://pkgs.k8s.io/core:/stable:/${KUBECTL_MINOR}/rpm/repodata/repomd.xml.key
+      REPO
+        dnf -y install kubectl
+      fi
+
+      # helm, with the official install script (latest Helm 3 release).
+      if ! command -v helm >/dev/null 2>&1; then
+        log "Installing helm"
+        curl -fsSL https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3 \
+          | HELM_INSTALL_DIR=/usr/local/bin bash
+      fi
+
+      # nkp CLI, from the Nutanix Support Portal link above.
+      if ! command -v nkp >/dev/null 2>&1; then
+        if [[ "${NKP_CLI_URL}" == REPLACE_WITH_* || -z "${NKP_CLI_URL}" ]]; then
+          log "Skipping nkp: NKP_CLI_URL is not set. Re-run with:"
+          log "  sudo NKP_CLI_URL='<portal link>' /usr/local/bin/bastion-setup.sh"
+        else
+          log "Installing nkp ${NKP_VERSION}"
+          tmp="$(mktemp -d)"
+          curl -fsSL -o "${tmp}/nkp.tar.gz" "${NKP_CLI_URL}"
+          tar -xzf "${tmp}/nkp.tar.gz" -C "${tmp}"
+          install -m 0755 "$(find "${tmp}" -type f -name nkp | head -n1)" /usr/local/bin/nkp
+          rm -rf "${tmp}"
+        fi
+      fi
+
+      # Shell completion and a short alias for the bastion user.
+      home_dir="$(getent passwd "${BASTION_USER}" | cut -d: -f6)"
+      if ! grep -q '# nkp-bastion' "${home_dir}/.bashrc"; then
+        cat >> "${home_dir}/.bashrc" <<'RC'
+      # nkp-bastion
+      source <(kubectl completion bash)
+      command -v helm >/dev/null && source <(helm completion bash)
+      command -v nkp  >/dev/null && source <(nkp completion bash)
+      alias k=kubectl
+      complete -o default -F __start_kubectl k
+      RC
+      fi
+
+      log "Done."
+
+runcmd:
+  - [bash, -c, "set -o pipefail; /usr/local/bin/bastion-setup.sh 2>&1 | tee -a /var/log/bastion-setup.log"]
+
+final_message: "NKP bastion ready after $UPTIME seconds. Setup log: /var/log/bastion-setup.log"
