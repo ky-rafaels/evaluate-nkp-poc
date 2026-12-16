@@ -88,6 +88,13 @@ can be exported as YAML, reviewed, and kept in Git instead of living in a long
 Management cluster add-ons, such as the Dex CA overrides, are in
 [`cluster-manifests/00-mgmt-cluster/`](./cluster-manifests/00-mgmt-cluster/).
 
+Configuration examples that change the exported `Cluster` are in
+[`cluster-manifests/config-examples/`](./cluster-manifests/config-examples/):
+
+- [External registries](./cluster-manifests/config-examples/external-registries/README.md):
+  add a Harbor registry as a global image registry mirror and a private image
+  registry, at create time or on a running cluster.
+
 
 ## Persistent Storage
 
