@@ -5,7 +5,6 @@
 - Projects and Gitops
 - Working with Cluster yaml Manifests and CAPI
 - Sample app (httpbin) with ingress and cert-manager
-- VM Operator
 
 ## Workspaces and Tenants
 
@@ -61,6 +60,3 @@ Gateway API resources (`Gateway` and `HTTPRoute`). Both describe external
 routing, but they are different configurations; use the one matching the
 controller and setup you intend to run. The Gateway API route in
 `ingress-and-certs` expects the `httpbin` Service to exist separately.
-
-
-## Working with VM Operator
