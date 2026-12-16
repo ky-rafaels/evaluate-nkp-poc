@@ -3,6 +3,7 @@
 - Workspaces and Tenants
     - OIDC groups and aligning RBAC to Workspaces
 - Projects and Gitops
+    - Deploying httpbin from Git with a Project GitOps source
 - Working with Cluster yaml Manifests and CAPI
 - Sample app (httpbin) with ingress and cert-manager
 
@@ -20,6 +21,21 @@ workspace. The walkthrough in
 
 
 ## Projects and Gitops
+
+Projects give an application team a namespace that NKP creates on every
+cluster the project targets, and the project's Continuous Deployment (CD) tab
+deploys the team's apps from Git with Flux. The walkthrough in
+[`projects-and-gitops/`](./projects-and-gitops/README.md) covers:
+
+- [Creating the project](./projects-and-gitops/README.md#step-2-create-the-project)
+  in the NKP UI, with the `httpbin` namespace on `nkp-workload-1`.
+- [Adding a GitOps source](./projects-and-gitops/README.md#step-3-add-the-gitops-source)
+  that points at
+  [`sample-apps/httpbin/workload-cluster-1`](./sample-apps/httpbin/workload-cluster-1/),
+  a Kustomize overlay that runs 4 replicas of httpbin.
+- [Verifying the deployment](./projects-and-gitops/README.md#step-4-verify-the-deployment)
+  and [proving the GitOps loop](./projects-and-gitops/README.md#step-5-prove-the-gitops-loop):
+  a change in Git rolls out, and a manual change is reverted.
 
 
 ## Cluster yaml manifests and CAPI
