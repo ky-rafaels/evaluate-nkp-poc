@@ -1,0 +1,7 @@
+# traefik-crds chart 1.11.1, installed as release "traefik-crds".
+# Same values as NKP's traefik app (applications/traefik/39.0.7/crds/cm.yaml):
+# Traefik's own CRDs (IngressRoute, Middleware, ...), no Gateway API CRDs.
+gatewayAPI: false
+traefik: true
+hub: false
+deleteOnUninstall: false

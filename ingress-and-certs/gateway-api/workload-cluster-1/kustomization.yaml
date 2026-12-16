@@ -4,8 +4,18 @@ resources:
  - ../base
 
 patches:
+# Narrow the listener (and so the cert-manager Certificate) to this cluster's
+# nip.io names. A "*.nip.io" certificate does not cover
+# httpbin.10.54.91.13.nip.io, because a TLS wildcard matches one label only.
 - target:
-    kind: HTTPRoute 
+    kind: Gateway
+    name: ingress-gw
+  patch: |-
+    - op: replace
+      path: /spec/listeners/0/hostname
+      value: "*.10.54.91.13.nip.io"
+- target:
+    kind: HTTPRoute
   patch: |-
     - op: replace
       path: /spec/hostnames/0

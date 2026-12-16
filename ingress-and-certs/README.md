@@ -64,8 +64,13 @@ ACME instead; nothing else in the manifests changes.
 [`gateway-api/base/gateway.yaml`](./gateway-api/base/gateway.yaml) defines:
 
 - A `Gateway` named `ingress-gw` in `kube-system`, using the `traefik`
-  GatewayClass. Its `websecure` listener accepts HTTPS on 443 for
-  `*.nip.io` and terminates TLS with the `wildcard-tls` Secret.
+  GatewayClass. Its `websecure` listener accepts HTTPS for `*.nip.io` and
+  terminates TLS with the `wildcard-tls` Secret.
+- The listener port is **8443**, not 443. Traefik binds a Gateway listener to
+  the entryPoint with the same port *inside the Traefik pod*, and NKP's
+  `websecure` entryPoint listens on 8443 (the `kommander-traefik` Service maps
+  443 to it). Clients still connect on 443. With `port: 443` the Gateway is
+  rejected with `PortUnavailable: no matching entryPoint for port 443`.
 - The `cert-manager.io/cluster-issuer: selfsigned-issuer` annotation on the
   Gateway. cert-manager's gateway-shim sees it and creates a Certificate for
   the listener hostname, stored in `wildcard-tls`.
@@ -75,7 +80,10 @@ ACME instead; nothing else in the manifests changes.
 - An `HTTPRoute` in the `httpbin` namespace that sends `/` to the `httpbin`
   Service on port 8000.
 
-The `mgmt/` and `workload-cluster-1/` overlays patch the HTTPRoute hostname.
+The `mgmt/` and `workload-cluster-1/` overlays patch the HTTPRoute hostname
+and narrow the listener hostname to `*.<ip>.nip.io`. That second patch matters
+for the certificate: a TLS wildcard covers one DNS label only, so a
+`*.nip.io` certificate does not match `httpbin.10.54.91.13.nip.io`.
 
 Check that the cluster serves the Gateway API and has a `traefik`
 GatewayClass before you apply:
@@ -85,12 +93,32 @@ kubectl get crd gateways.gateway.networking.k8s.io httproutes.gateway.networking
 kubectl get gatewayclass          # expect a "traefik" class with ACCEPTED=True
 ```
 
-> **Note (inferred):** the NKP 2.19 docs recommend Gateway API (for example
-> for AI inference traffic) but don't document the GatewayClass name or
-> whether Traefik's Gateway API provider is on by default. If either command
-> above returns nothing, change `gatewayClassName` in
-> [`gateway-api/base/gateway.yaml`](./gateway-api/base/gateway.yaml) to the
-> class your cluster lists, or use Option 2.
+> **Where the CRDs come from.** NKP's Traefik (chart 39.0.7, Traefik
+> v3.6.12) runs with its Gateway API provider on and creates the `traefik`
+> GatewayClass, but it does not install the Gateway API CRDs itself. They come
+> from the separate **Gateway API CRDs** platform application, which also turns
+> on cert-manager's Gateway API support. Enable it in the workspace if the
+> `kubectl get crd` command above returns NotFound. (Source: the
+> `traefik/39.0.7` and `gateway-api-crds/1.11.2` apps in
+> [mesosphere/kommander-applications](https://github.com/mesosphere/kommander-applications);
+> the NKP 2.19 docs don't name the GatewayClass.)
+>
+> **If the GatewayClass stays `ACCEPTED=Unknown`:** Traefik v3.6 is built
+> against Gateway API v1.4 and waits for the `BackendTLSPolicy` v1 CRD, which
+> the standard channel only gained in v1.4. The public NKP app definitions pin
+> Gateway API **v1.3.0** CRDs (traefik-crds chart 1.11.1), and with those
+> Traefik logs `failed to list *v1.BackendTLSPolicy` and never accepts the
+> class. Check with:
+>
+> ```sh
+> kubectl get crd gateways.gateway.networking.k8s.io \
+>   -o jsonpath='{.metadata.annotations.gateway\.networking\.k8s\.io/bundle-version}'
+> kubectl get crd backendtlspolicies.gateway.networking.k8s.io
+> ```
+>
+> If the bundle is older than v1.4 or `backendtlspolicies` is missing, raise it
+> with Nutanix support before you upgrade CRDs on a managed cluster yourself,
+> or use Option 2.
 
 ```sh
 kubectl apply -k ingress-and-certs/gateway-api/workload-cluster-1
@@ -107,13 +135,12 @@ kubectl get certificate -n kube-system wildcard-tls
 curl -k https://httpbin.10.54.91.13.nip.io/get
 ```
 
-> **Note (inferred):** cert-manager only creates certificates for a Gateway
-> when its Gateway API support is turned on (the `--enable-gateway-api`
-> controller flag, or `config.enableGatewayAPI` in cert-manager 1.15 and
-> later). The NKP 2.19 docs don't say whether NKP's cert-manager has it on.
-> If no `wildcard-tls` Certificate appears, check with
-> `kubectl -n cert-manager get deploy cert-manager -o yaml | grep -i gateway`,
-> or create the Certificate yourself in `kube-system` with that Secret name.
+> **Note:** cert-manager only creates certificates for a Gateway when its
+> Gateway API support is on (`config.enableGatewayAPI`). NKP turns it on when
+> the Gateway API CRDs application is enabled. If no `wildcard-tls`
+> Certificate appears, check with
+> `kubectl -n cert-manager get cm -o yaml | grep -i enableGatewayAPI`, or
+> create the Certificate yourself in `kube-system` with that Secret name.
 
 ## Option 2: Ingress with cert-manager annotations
 
