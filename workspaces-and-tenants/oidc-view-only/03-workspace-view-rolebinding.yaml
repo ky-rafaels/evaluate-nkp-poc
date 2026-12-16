@@ -1,0 +1,17 @@
+# Bind the VirtualGroup to the built-in read-only role of ONE workspace.
+# Because it lives in that workspace's namespace, it grants nothing in any
+# other workspace. NKP federates the binding to every cluster in the workspace.
+#
+# Find the values for the placeholders on the management cluster:
+#   kubectl get workspaces                                        # WORKSPACE NAMESPACE column
+#   kubectl get roles -n <workspace-namespace> | grep kommander-workspace-view
+apiVersion: workspaces.kommander.mesosphere.io/v1alpha1
+kind: VirtualGroupWorkspaceRoleBinding
+metadata:
+  name: workspace-viewers-view
+  namespace: "<workspace-namespace>"   # ex: dev-team-a-xxxxx
+spec:
+  workspaceRoleRef:
+    name: "<kommander-workspace-view-xxxxx>"
+  virtualGroupRef:
+    name: workspace-viewers-vg

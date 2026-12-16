@@ -1,0 +1,43 @@
+# Dex OIDC connector for an external identity provider (Okta, Auth0, Entra ID, Keycloak, ...).
+# Apply to the NKP management cluster. Replace every <placeholder> before applying.
+# Never commit real client secrets: create the Secret out of band or with a
+# secrets manager (Sealed Secrets, External Secrets, SOPS) in a real environment.
+apiVersion: v1
+kind: Secret
+metadata:
+  name: oidc-idp-secret
+  namespace: kommander
+  labels:
+    kommanderType: connectorSecret
+type: Opaque
+stringData:
+  client-id: "<client-id>"
+  client-secret: "<client-secret>"
+---
+apiVersion: dex.mesosphere.io/v1alpha1
+kind: Connector
+metadata:
+  name: oidc-identity-provider
+  namespace: kommander
+spec:
+  displayName: corporate-oidc          # Label shown on the NKP login page
+  enabled: true
+  type: oidc
+  oidc:
+    issuer: "<issuer, ex: https://idp.example.com/>"
+    redirectURI: "<redirect, ex: https://<nkp-dashboard-host>/dex/callback>"
+    clientSecretRef:
+      name: oidc-idp-secret
+    basicAuthUnsupported: false
+    getUserInfo: true
+    # Pass the IdP's "groups" claim through to Kubernetes. NKP adds the
+    # "oidc:" prefix to OIDC groups, so IdP group "nkp-viewers" becomes "oidc:nkp-viewers".
+    insecureEnableGroups: true
+    insecureSkipEmailVerified: false
+    scopes:
+    - openid
+    - profile
+    - email
+    - groups                            # Ask the IdP to include group membership
+    userIDKey: email
+    userNameKey: email
