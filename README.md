@@ -8,6 +8,16 @@
 
 ## Workspaces and Tenants
 
+Workspaces group clusters for one team or tenant, and access is granted per
+workspace. The walkthrough in
+[`workspaces-and-tenants/`](./workspaces-and-tenants/README.md) covers:
+
+- [OIDC group with view-only access to a single workspace](./workspaces-and-tenants/README.md#oidc-group-with-view-only-access-to-a-single-workspace):
+  a Dex OIDC connector, a `VirtualGroup` for an IdP group, and a
+  `VirtualGroupWorkspaceRoleBinding` to the workspace's built-in view role.
+  The manifests are in
+  [`workspaces-and-tenants/oidc-view-only/`](./workspaces-and-tenants/oidc-view-only/).
+
 
 ## Projects and Gitops
 

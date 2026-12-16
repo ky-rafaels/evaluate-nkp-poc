@@ -1,0 +1,14 @@
+# A VirtualGroup maps one or more IdP groups (or users) to a single NKP group.
+# Cluster-scoped; apply to the NKP management cluster.
+apiVersion: kommander.mesosphere.io/v1beta1
+kind: VirtualGroup
+metadata:
+  name: workspace-viewers-vg
+  annotations:
+    kommander.mesosphere.io/display-name: workspace-viewers
+spec:
+  subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    # IdP group name with the "oidc:" prefix that NKP adds, ex: oidc:nkp-viewers
+    name: "oidc:<idp-group-name>"
