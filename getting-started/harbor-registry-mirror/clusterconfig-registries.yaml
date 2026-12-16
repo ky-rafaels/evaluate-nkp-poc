@@ -1,0 +1,30 @@
+# The two clusterConfig fields that point an NKP cluster at Harbor.
+#
+# These keys go under the `clusterConfig` variable of the Cluster:
+#   spec.topology.variables[name=clusterConfig].value
+# Merge them into an exported Cluster manifest, or patch a live Cluster, with
+# the commands in README.md. cluster-registries-example.yaml shows the result.
+#
+# Field reference (CAPI runtime extensions for Nutanix, which NKP's
+# ClusterClass is built on):
+#   https://nutanix-cloud-native.github.io/cluster-api-runtime-extensions-nutanix/customization/generic/global-mirror/
+#   https://nutanix-cloud-native.github.io/cluster-api-runtime-extensions-nutanix/customization/generic/image-registries/
+
+# Default mirror for ALL registries (docker.io, registry.k8s.io, quay.io, ...).
+# containerd on every node tries this first and falls back to the upstream
+# registry if the mirror doesn't have the image. The path after the host is
+# the Harbor project: a pull of docker.io/library/nginx:1.27 becomes
+#   https://harbor.example.com/v2/dockerhub-proxy/library/nginx/manifests/1.27
+globalImageRegistryMirror:
+  url: https://harbor.example.com/dockerhub-proxy
+  credentials:
+    secretRef:
+      name: harbor-mirror-credentials
+
+# Registries that need credentials and/or a CA certificate when images are
+# pulled from them directly, for example harbor.example.com/apps/my-app:1.0.
+imageRegistries:
+  - url: https://harbor.example.com
+    credentials:
+      secretRef:
+        name: harbor-registry-credentials

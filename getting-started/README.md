@@ -7,6 +7,7 @@ Central, configured on first boot by a cloud-init file.
 
 | File | What it does |
 | --- | --- |
+| [`harbor-registry-mirror/`](./harbor-registry-mirror/README.md) | Optional: point NKP clusters at a Harbor registry, as a global image mirror and a private registry ([see below](#next-pull-images-through-harbor-optional)) |
 | [`bastion-cloud-init.yaml`](./bastion-cloud-init.yaml) | Creates the `nutanix` user (password `Nutanix/4u`, SSH password login on), grows the root disk, and installs Docker CE, `kubectl` 1.36, `helm` 3 and the `nkp` v2.19.1 CLI |
 
 > **Evaluation only.** `Nutanix/4u` is the well-known Nutanix lab default. Use
@@ -184,3 +185,14 @@ it over with `scp`, and install it by hand:
 tar -xzf nkp_v2.19.1_linux_amd64.tar.gz
 sudo install -m 0755 nkp /usr/local/bin/nkp
 ```
+
+## Next: pull images through Harbor (optional)
+
+If your clusters should pull images through a registry you run instead of
+straight from the internet, set that up before you build them.
+[Pull Cluster Images Through a Harbor Registry](./harbor-registry-mirror/README.md)
+configures a Harbor proxy-cache project as the cluster's global image
+registry mirror (`globalImageRegistryMirror`) and a private Harbor project as
+an authenticated image registry (`imageRegistries`). It covers the Harbor
+setup, the credential and CA `Secret`s, the `nkp create cluster` flags, and
+how to add the settings to an exported or running cluster.

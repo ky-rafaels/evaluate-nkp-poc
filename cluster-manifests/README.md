@@ -171,7 +171,7 @@ Common additions:
 
 | Need | Flags |
 | --- | --- |
-| Pull images through a registry mirror | `--registry-mirror-url`, plus `--registry-mirror-username` / `--registry-mirror-password` / `--registry-mirror-cacert` as needed. With a mirror, the `--nutanix-registry-*` flags are optional. |
+| Pull images through a registry mirror | `--registry-mirror-url`, plus `--registry-mirror-username` / `--registry-mirror-password` / `--registry-mirror-cacert` as needed. With a mirror, the `--nutanix-registry-*` flags are optional. For a worked Harbor example, see [Pull Cluster Images Through a Harbor Registry](../getting-started/harbor-registry-mirror/README.md). |
 | Air-gapped | `--airgapped` and either `--bundle <image bundles>` or the registry mirror flags (not both); leave out `--nutanix-registry-*` |
 | Authenticate to another registry, or raise Docker Hub pull limits | `--registry-url`, `--registry-username`, `--registry-password`, `--registry-cacert` |
 | Prism Central with a self-signed certificate | `--additional-trust-bundle <base64 CA cert>` (preferred), or `--insecure` for a lab |

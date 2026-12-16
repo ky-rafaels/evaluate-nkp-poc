@@ -20,6 +20,9 @@ examples target **NKP v2.19.1**.
 0. [Getting Started: deploy a bastion host](./getting-started/README.md):
    create a Rocky Linux 9 VM in Prism Central with a cloud-init file that
    installs `nkp`, `kubectl`, `helm` and Docker, and run everything else from it.
+   Optionally, [pull cluster images through Harbor](./getting-started/harbor-registry-mirror/README.md):
+   a global image registry mirror and a private image registry, set at
+   create time or added to an existing cluster.
 1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): example of building
    a workload cluster from YAML kept in Git.
 2. [Persistent Storage](#persistent-storage): see the default
