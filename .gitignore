@@ -1,1 +1,4 @@
 cluster-manifests/00-mgmt-cluster/dex
+
+# Local-only test harnesses (kept out of the repo)
+tests/
