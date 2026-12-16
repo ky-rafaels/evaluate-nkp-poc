@@ -40,6 +40,28 @@ deploys the team's apps from Git with Flux. The walkthrough in
 
 ## Cluster yaml manifests and CAPI
 
+NKP clusters are Cluster API (CAPI) objects, so a cluster's whole definition
+can be exported as YAML, reviewed, and kept in Git instead of living in a long
+`nkp create cluster` command. The walkthrough in
+[`cluster-manifests/`](./cluster-manifests/README.md) covers:
+
+- [Exporting the manifests](./cluster-manifests/README.md#step-3-run-the-create-command-with---dry-run)
+  with `nkp create cluster ... --dry-run --output=yaml`, for the
+  pre-provisioned clusters in this repo and for the Nutanix provider.
+- [Reviewing](./cluster-manifests/README.md#step-4-review-the-manifests) and
+  [sanitizing](./cluster-manifests/README.md#step-5-sanitize-the-secrets) them:
+  what each CAPI object does, and how to keep the SSH key, etcd encryption key
+  and other `Secret` objects out of Git.
+- [Committing to Git](./cluster-manifests/README.md#step-6-commit-to-git),
+  [creating the cluster from the committed files](./cluster-manifests/README.md#step-7-create-the-cluster-from-the-committed-files),
+  and [making day-2 changes](./cluster-manifests/README.md#step-8-make-day-2-changes-through-git)
+  such as scaling or upgrades through pull requests.
+
+The captured manifests for the management cluster (`nkp-2-17`) and the
+workload cluster (`nkp-workload-1`) are in
+[`cluster-manifests/01-mgmt-cluster/`](./cluster-manifests/01-mgmt-cluster/)
+and [`cluster-manifests/02-sn-cluster-1/`](./cluster-manifests/02-sn-cluster-1/).
+
 
 ## Ingress and Certs
 
