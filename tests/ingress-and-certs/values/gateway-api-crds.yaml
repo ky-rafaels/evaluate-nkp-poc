@@ -1,7 +1,0 @@
-# traefik-crds chart 1.11.1, installed as release "gateway-api-crds".
-# Same values as NKP's gateway-api-crds app (kommander-applications
-# applications/gateway-api-crds/1.11.2): Gateway API v1.3.0, standard channel.
-gatewayAPI: true
-traefik: false
-hub: false
-deleteOnUninstall: false
