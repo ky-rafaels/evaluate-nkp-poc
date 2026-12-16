@@ -1,6 +1,31 @@
 # How to use this repo
 
-TODO
+This repo is a set of hands-on walkthroughs for evaluating Nutanix Kubernetes
+Platform (NKP). Each folder covers one task a team takes on when it adopts NKP
+in production, with a step-by-step README and the manifests it applies. The
+examples target **NKP v2.19.1**.
+
+**Before you start**, have:
+
+- Access to Prism Central, and the `nkp` CLI matching your NKP version.
+- `kubectl` 1.36.x and Docker or Podman.
+- An NKP management cluster with Kommander installed, or the plan to build one
+  in the first walkthrough.
+- A Git repository you can push to, for the GitOps steps.
+
+**Suggested order.** Each walkthrough builds on the one before it:
+
+1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): build
+   a workload cluster from YAML kept in Git.
+2. [Workspaces and Tenants](#workspaces-and-tenants): give a team's IdP group
+   access to its clusters.
+3. [Projects and Gitops](#projects-and-gitops): deploy an app to those
+   clusters from Git with Flux.
+4. [Ingress and Certs](#ingress-and-certs): expose that app over HTTPS.
+
+The apps the walkthroughs deploy, such as httpbin, Keycloak and Gitea, are in
+[`sample-apps/`](./sample-apps/). Names such as `nkp-workload-1` are examples:
+replace them with your own.
 
 ## Workspaces and Tenants
 
