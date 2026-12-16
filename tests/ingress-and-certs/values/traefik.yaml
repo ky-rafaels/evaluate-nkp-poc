@@ -1,0 +1,49 @@
+# traefik/traefik chart 39.0.7, installed as release "kommander-traefik" in the
+# "kommander" namespace, like NKP's management cluster.
+# A subset of NKP's values (applications/traefik/39.0.7/traefik/cm.yaml): the
+# image, entryPoints, providers and class names that the examples depend on.
+# Left out: forward-auth middlewares, the dashboard IngressRoute, HA settings
+# and the extra registry/ceph ports, which need other NKP components.
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
+image:
+  repository: traefik
+  tag: v3.6.12
+deployment:
+  replicas: 1
+  podLabels:
+    kommander.mesosphere.io/name: traefik
+    app: traefik
+# NKP does not create a default Gateway; the example brings its own.
+gateway:
+  enabled: false
+logs:
+  general:
+    level: WARN
+  access:
+    enabled: true
+additionalArguments:
+  - "--serversTransport.insecureSkipVerify=true"
+  - "--api.basePath=/dkp/traefik"
+  - "--entrypoints.web.http.redirections.entryPoint.to=:443"
+  - "--entrypoints.web.http.redirections.entryPoint.scheme=https"
+providers:
+  kubernetesCRD:
+    enabled: true
+    namespaces: []
+    ingressClass: ""
+  kubernetesIngress:
+    enabled: true
+    namespaces: []
+    ingressClass: kommander-traefik
+    publishedService:
+      enabled: true
+      pathOverride: "kommander/kommander-traefik"
+  kubernetesGateway:
+    enabled: true
+    experimentalChannel: false
+instanceLabelOverride: "kommander-traefik"
+ports:
+  web:
+    allowACMEByPass: true
