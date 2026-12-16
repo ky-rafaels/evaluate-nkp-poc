@@ -11,9 +11,14 @@ metadata:
 spec:
   gatewayClassName: traefik 
   listeners:
-  - name: websecure 
+  - name: websecure
     protocol: HTTPS
-    port: 443
+    # Traefik matches a Gateway listener to an entryPoint by the port Traefik
+    # listens on inside its pod, not the Service port. NKP's Traefik serves
+    # HTTPS on the websecure entryPoint at :8443 (exposed by the
+    # kommander-traefik Service on 443), so 443 here is rejected with
+    # "no matching entryPoint for port 443".
+    port: 8443
     hostname: '*.nip.io'
     tls:
       mode: Terminate
