@@ -1,0 +1,10 @@
+# Optional: a cluster-wide self-signed issuer for cert-manager.
+# Apply this only if `kubectl get clusterissuer selfsigned-issuer` returns
+# NotFound on the target cluster. If the cluster already has an issuer with
+# this name, leave the existing one alone.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: selfsigned-issuer
+spec:
+  selfSigned: {}

@@ -1,0 +1,36 @@
+---
+# Exposes the httpbin Service with a classic networking.k8s.io/v1 Ingress.
+# cert-manager's ingress-shim reads the cert-manager.io/* annotations, creates
+# a Certificate for every host listed under spec.tls, and stores the signed
+# certificate in the Secret named by spec.tls[].secretName.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: httpbin
+  namespace: httpbin
+  annotations:
+    # Which issuer signs the certificate. Use cert-manager.io/issuer instead
+    # for a namespaced Issuer.
+    cert-manager.io/cluster-issuer: selfsigned-issuer
+    cert-manager.io/duration: 2160h # 90 days
+    cert-manager.io/renew-before: 360h # 15 days
+    # Serve this route only on Traefik's HTTPS entrypoint, with TLS on.
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+spec:
+  ingressClassName: kommander-traefik
+  tls:
+  - hosts:
+    - httpbin-ingress.nip.io
+    secretName: httpbin-ingress-tls
+  rules:
+  - host: httpbin-ingress.nip.io
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: httpbin
+            port:
+              number: 8000
