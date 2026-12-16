@@ -24,6 +24,7 @@ requests against that file.
 | Path | What it is |
 | --- | --- |
 | [`00-mgmt-cluster/dex/ca-overrides.yaml`](./00-mgmt-cluster/dex/ca-overrides.yaml) | A Dex overrides `ConfigMap` for the management cluster that mounts the lab Keycloak CA, so Dex trusts a Keycloak IdP with a self-signed certificate. |
+| [`config-examples/external-registries/`](./config-examples/external-registries/README.md) | **Configuration example: external registries.** Adds a Harbor registry to a cluster as a global image registry mirror (`globalImageRegistryMirror`) and a private image registry (`imageRegistries`), with placeholder credential and CA `Secret`s. Set it with `nkp` flags at create time, merge it into the exported `Cluster` in [Step 4](#step-4-review-the-manifests), or patch a running cluster. |
 
 The cluster you export with this guide goes in a folder next to it, for
 example `cluster-manifests/01-nutanix-cluster/`.
@@ -82,7 +83,8 @@ uses:
 ```
 cluster-manifests/
 ├── 00-mgmt-cluster/      # management cluster + its platform add-ons
-└── 01-nutanix-cluster/   # the workload cluster you export with this guide
+├── 01-nutanix-cluster/   # the workload cluster you export with this guide
+└── config-examples/      # settings to merge into an exported Cluster
 ```
 
 Add a `.gitignore` in your repo so raw, unsanitized output can never be
@@ -171,7 +173,7 @@ Common additions:
 
 | Need | Flags |
 | --- | --- |
-| Pull images through a registry mirror | `--registry-mirror-url`, plus `--registry-mirror-username` / `--registry-mirror-password` / `--registry-mirror-cacert` as needed. With a mirror, the `--nutanix-registry-*` flags are optional. For a worked Harbor example, see [Pull Cluster Images Through a Harbor Registry](../getting-started/harbor-registry-mirror/README.md). |
+| Pull images through a registry mirror | `--registry-mirror-url`, plus `--registry-mirror-username` / `--registry-mirror-password` / `--registry-mirror-cacert` as needed. With a mirror, the `--nutanix-registry-*` flags are optional. For a worked Harbor example, see the [external registries configuration example](./config-examples/external-registries/README.md). |
 | Air-gapped | `--airgapped` and either `--bundle <image bundles>` or the registry mirror flags (not both); leave out `--nutanix-registry-*` |
 | Authenticate to another registry, or raise Docker Hub pull limits | `--registry-url`, `--registry-username`, `--registry-password`, `--registry-cacert` |
 | Prism Central with a self-signed certificate | `--additional-trust-bundle <base64 CA cert>` (preferred), or `--insecure` for a lab |

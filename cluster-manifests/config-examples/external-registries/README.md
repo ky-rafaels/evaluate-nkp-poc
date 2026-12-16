@@ -1,4 +1,9 @@
-# Pull Cluster Images Through a Harbor Registry
+# Configuration Example: Add External Image Registries (Harbor)
+
+> **Configuration example.** This is an add-on to the
+> [Cluster Manifests](../../README.md) walkthrough, not a walkthrough of its
+> own. It shows how to add external image registries to an NKP cluster's
+> `Cluster` definition, using Harbor as the registry.
 
 Most production NKP clusters don't pull images straight from the internet.
 They pull through a registry the team runs, such as Harbor, which caches
@@ -39,7 +44,7 @@ your own.
 
 - A Harbor instance (v2.x) that the cluster's node subnet can reach on 443,
   and admin access to it.
-- The [bastion host](../README.md) with `nkp`, `kubectl`, and
+- The [bastion host](../../../getting-started/README.md) with `nkp`, `kubectl`, and
   [`yq` v4](https://github.com/mikefarah/yq) (the Go version) and `jq` for
   the patch commands.
 - A kubeconfig for the management cluster (`$MGMT_KUBECONFIG`), unless you
@@ -122,13 +127,13 @@ with your Harbor administrator, since `-k` doesn't verify what you fetched.
 | When | How |
 | --- | --- |
 | You are creating the cluster with the CLI | [Option A](#option-a-set-it-at-create-time-with-nkp-flags): `--registry-mirror-*` and `--registry-*` flags |
-| You keep the cluster as YAML in Git ([Cluster Manifests](../../cluster-manifests/README.md)) | [Option B](#option-b-add-it-to-an-exported-cluster-manifest): merge the fields into the exported `Cluster` |
+| You keep the cluster as YAML in Git ([Cluster Manifests](../../README.md)) | [Option B](#option-b-add-it-to-an-exported-cluster-manifest): merge the fields into the exported `Cluster` |
 | The cluster is already running | [Option C](#option-c-patch-a-running-cluster): patch the live `Cluster` |
 
 ### Option A: Set it at create time with nkp flags
 
 Add the registry flags to the `nkp create cluster nutanix` command you would
-otherwise run (see [Cluster Manifests, Step 3](../../cluster-manifests/README.md#step-3-run-the-create-command-with---dry-run)).
+otherwise run (see [Cluster Manifests, Step 3](../../README.md#step-3-run-the-create-command-with---dry-run)).
 Read the robot secret from a file or prompt so it isn't in your shell history:
 
 ```sh
@@ -169,7 +174,7 @@ yq 'select(.kind == "Secret") | .metadata.name' "$OUT_DIR/$CLUSTER_NAME.raw.yaml
 
 ### Option B: Add it to an exported Cluster manifest
 
-Use this with the [Cluster Manifests](../../cluster-manifests/README.md)
+Use this with the [Cluster Manifests](../../README.md)
 walkthrough, after the dry run (Step 3) and before you commit (Step 6).
 
 1. Fill in a copy of the Secrets outside Git. Use the `secrets/` folder that
@@ -178,7 +183,7 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
 
    ```sh
    mkdir -p "$OUT_DIR/secrets"
-   cp getting-started/harbor-registry-mirror/registry-secrets.yaml "$OUT_DIR/secrets/harbor-registry-secrets.yaml"
+   cp cluster-manifests/config-examples/external-registries/registry-secrets.yaml "$OUT_DIR/secrets/harbor-registry-secrets.yaml"
    # edit: password, ca.crt (paste the contents of harbor-ca.crt), namespace
    ```
 
@@ -199,7 +204,7 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
 2. Merge the two fields into the `Cluster`'s `clusterConfig`:
 
    ```sh
-   export FRAGMENT=getting-started/harbor-registry-mirror/clusterconfig-registries.yaml
+   export FRAGMENT=cluster-manifests/config-examples/external-registries/clusterconfig-registries.yaml
    yq -i '(select(.kind == "Cluster") | .spec.topology.variables[]
            | select(.name == "clusterConfig") | .value)
           *= (load(strenv(FRAGMENT)) | ... comments = "")' \
@@ -213,7 +218,7 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
    [`cluster-registries-example.yaml`](./cluster-registries-example.yaml).
 
 3. Commit the `Cluster` change and create the cluster as in
-   [Step 7](../../cluster-manifests/README.md#step-7-create-the-cluster-from-the-committed-files):
+   [Step 7](../../README.md#step-7-create-the-cluster-from-the-committed-files):
    apply the Secrets first, then the cluster objects.
 
 ### Option C: Patch a running cluster
@@ -242,7 +247,7 @@ walkthrough, after the dry run (Step 3) and before you commit (Step 6).
    PATCH=$(yq -o json -I0 '[
      {"op": "add", "path": "/spec/topology/variables/" + strenv(IDX) + "/value/globalImageRegistryMirror", "value": .globalImageRegistryMirror},
      {"op": "add", "path": "/spec/topology/variables/" + strenv(IDX) + "/value/imageRegistries", "value": .imageRegistries}
-   ]' getting-started/harbor-registry-mirror/clusterconfig-registries.yaml)
+   ]' cluster-manifests/config-examples/external-registries/clusterconfig-registries.yaml)
 
    kubectl --kubeconfig "$MGMT_KUBECONFIG" patch cluster "$CLUSTER_NAME" -n "$CLUSTER_NAMESPACE" \
      --type=json -p "$PATCH" --dry-run=server

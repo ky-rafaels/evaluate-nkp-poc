@@ -20,9 +20,6 @@ examples target **NKP v2.19.1**.
 0. [Getting Started: deploy a bastion host](./getting-started/README.md):
    create a Rocky Linux 9 VM in Prism Central with a cloud-init file that
    installs `nkp`, `kubectl`, `helm` and Docker, and run everything else from it.
-   Optionally, [pull cluster images through Harbor](./getting-started/harbor-registry-mirror/README.md):
-   a global image registry mirror and a private image registry, set at
-   create time or added to an existing cluster.
 1. [Cluster yaml manifests and CAPI](#cluster-yaml-manifests-and-capi): example of building
    a workload cluster from YAML kept in Git.
 2. [Persistent Storage](#persistent-storage): see the default
@@ -90,6 +87,13 @@ can be exported as YAML, reviewed, and kept in Git instead of living in a long
 
 Management cluster add-ons, such as the Dex CA overrides, are in
 [`cluster-manifests/00-mgmt-cluster/`](./cluster-manifests/00-mgmt-cluster/).
+
+Configuration examples that change the exported `Cluster` are in
+[`cluster-manifests/config-examples/`](./cluster-manifests/config-examples/):
+
+- [External registries](./cluster-manifests/config-examples/external-registries/README.md):
+  add a Harbor registry as a global image registry mirror and a private image
+  registry, at create time or on a running cluster.
 
 
 ## Persistent Storage
