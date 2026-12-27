@@ -2,3 +2,6 @@ cluster-manifests/00-mgmt-cluster/dex
 
 # Local-only test harnesses (kept out of the repo)
 tests/
+
+# Bastion host setup (kept local only)
+getting-started/
