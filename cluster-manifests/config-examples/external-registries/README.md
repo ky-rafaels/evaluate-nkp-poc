@@ -44,7 +44,7 @@ your own.
 
 - A Harbor instance (v2.x) that the cluster's node subnet can reach on 443,
   and admin access to it.
-- The [bastion host](../../../getting-started/README.md) with `nkp`, `kubectl`, and
+- A bastion host or workstation with `nkp`, `kubectl`, and
   [`yq` v4](https://github.com/mikefarah/yq) (the Go version) and `jq` for
   the patch commands.
 - A kubeconfig for the management cluster (`$MGMT_KUBECONFIG`), unless you
